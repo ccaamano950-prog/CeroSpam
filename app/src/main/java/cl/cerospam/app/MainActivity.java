@@ -1,18 +1,63 @@
 package cl.cerospam.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.role.RoleManager;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.provider.Telephony;
 import android.text.InputType;
 import android.view.Gravity;
 import android.widget.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 public class MainActivity extends Activity {
     private LinearLayout caja;
+    private final List<String[]> sospechosos = new ArrayList<>();   // número y texto
+
+    /** Lee la bandeja de entrada y separa los mensajes sospechosos. Nada sale del teléfono. */
+    private void revisarSms() {
+        if (checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.READ_SMS}, 2);
+            return;
+        }
+        sospechosos.clear();
+        String pais = Datos.codigoPais(this);
+        Set<String> prefijos = Datos.prefijos(this);
+        try (Cursor c = getContentResolver().query(Telephony.Sms.Inbox.CONTENT_URI,
+                new String[]{"address", "body"}, null, null, "date DESC")) {
+            for (int leidos = 0; c != null && c.moveToNext() && leidos < 500 && sospechosos.size() < 30; leidos++) {
+                String numero = c.getString(0), mensaje = c.getString(1);
+                if (Reglas.pareceNumero(numero)
+                        && (Reglas.coincide(numero, pais, prefijos) || Reglas.textoSospechoso(mensaje)))
+                    sospechosos.add(new String[]{numero, mensaje == null ? "" : mensaje});
+            }
+        }
+        Toast.makeText(this, sospechosos.isEmpty() ? "No encontré mensajes sospechosos"
+                : "Sospechosos: " + sospechosos.size(), Toast.LENGTH_LONG).show();
+        dibujar();
+    }
+
+    private void bloquear(String numero) {
+        Set<String> set = Datos.prefijos(this);
+        set.add(Reglas.normalizar(numero, Datos.codigoPais(this)));
+        Datos.guardarPrefijos(this, set);
+        Toast.makeText(this, "Número bloqueado", Toast.LENGTH_SHORT).show();
+        dibujar();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int codigo, String[] permisos, int[] dados) {
+        if (codigo != 2 || dados.length == 0) return;
+        if (dados[0] == PackageManager.PERMISSION_GRANTED) revisarSms();
+        else Toast.makeText(this, "Sin permiso. Actívalo en Ajustes > Apps > CeroSpam", Toast.LENGTH_LONG).show();
+    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -51,6 +96,12 @@ public class MainActivity extends Activity {
         });
         boton(sms ? "✔ Filtro de SMS activo" : "Activar filtro de SMS",
               () -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+
+        boton("Revisar mis mensajes de texto", this::revisarSms);
+        for (String[] sms : sospechosos) {
+            texto(sms[0] + "\n" + sms[1], 14, Color.LTGRAY);
+            boton("Bloquear " + sms[0], () -> bloquear(sms[0]));
+        }
 
         interruptor("Bloquear números extranjeros", "extranjeros");
         interruptor("Bloquear números ocultos", "ocultos");
