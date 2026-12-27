@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.provider.Telephony;
@@ -54,6 +55,12 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int codigo, String[] permisos, int[] dados) {
+        if (codigo == 3) {
+            dibujar();
+            if (!tiene(Manifest.permission.READ_CALL_LOG))
+                Toast.makeText(this, "Falta el permiso. En Ajustes > Apps > CeroSpam toca ⋮ y permite los ajustes restringidos", Toast.LENGTH_LONG).show();
+            return;
+        }
         if (codigo != 2 || dados.length == 0) return;
         if (dados[0] == PackageManager.PERMISSION_GRANTED) revisarSms();
         else Toast.makeText(this, "Sin permiso. Actívalo en Ajustes > Apps > CeroSpam", Toast.LENGTH_LONG).show();
@@ -89,22 +96,33 @@ public class MainActivity extends Activity {
         RoleManager roles = getSystemService(RoleManager.class);
         boolean llamadas = roles.isRoleHeld(RoleManager.ROLE_CALL_SCREENING);
         String activos = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
-        boolean sms = activos != null && activos.contains(getPackageName() + "/");
+        boolean filtroSms = activos != null && activos.contains(getPackageName() + "/");
 
         boton(llamadas ? "✔ Bloqueo de llamadas activo" : "Activar bloqueo de llamadas", () -> {
             if (!llamadas) startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING), 1);
         });
-        boton(sms ? "✔ Filtro de SMS activo" : "Activar filtro de SMS",
+        boton(filtroSms ? "✔ Filtro de SMS activo" : "Activar filtro de SMS",
               () -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
 
+        boolean permisos = tiene(Manifest.permission.READ_CONTACTS) && tiene(Manifest.permission.READ_PHONE_STATE)
+                && tiene(Manifest.permission.READ_CALL_LOG);
+        boolean encima = Settings.canDrawOverlays(this);
+        boton(permisos && encima ? "✔ Aviso de quién llama activo" : "Activar aviso de quién llama", () -> {
+            if (!permisos) requestPermissions(new String[]{Manifest.permission.READ_CONTACTS,
+                    Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG}, 3);
+            else if (!encima) startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName())));
+        });
+        interruptor("Decir quién llama en voz alta", "voz", true);
+        interruptor("Anti-bot (suena y corta)", "antibot", true);
         boton("Revisar mis mensajes de texto", this::revisarSms);
         for (String[] sms : sospechosos) {
             texto(sms[0] + "\n" + sms[1], 14, Color.LTGRAY);
             boton("Bloquear " + sms[0], () -> bloquear(sms[0]));
         }
 
-        interruptor("Bloquear números extranjeros", "extranjeros");
-        interruptor("Bloquear números ocultos", "ocultos");
+        interruptor("Bloquear números extranjeros", "extranjeros", false);
+        interruptor("Bloquear números ocultos", "ocultos", false);
 
         texto("Prefijos bloqueados", 20, Color.WHITE);
         EditText nuevo = new EditText(this);
@@ -135,11 +153,15 @@ public class MainActivity extends Activity {
         texto(h.isEmpty() ? "Todavía nada." : h, 15, Color.LTGRAY);
     }
 
-    private void interruptor(String etiqueta, String clave) {
+    private boolean tiene(String permiso) {
+        return checkSelfPermission(permiso) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void interruptor(String etiqueta, String clave, boolean inicial) {
         Switch s = new Switch(this);
         s.setText(etiqueta);
         s.setPadding(0, dp(10), 0, dp(10));
-        s.setChecked(Datos.prefs(this).getBoolean(clave, false));
+        s.setChecked(Datos.prefs(this).getBoolean(clave, inicial));
         s.setOnCheckedChangeListener((v, si) -> Datos.prefs(this).edit().putBoolean(clave, si).apply());
         caja.addView(s);
     }

@@ -18,6 +18,10 @@ public class Mensajes extends NotificationListenerService {
         if (Reglas.coincide(remitente, Datos.codigoPais(this), Datos.prefijos(this))
                 || Reglas.textoSospechoso(texto == null ? null : texto.toString())) {
             cancelNotification(n.getKey());
+            // Si ese número llama después, se avisa como "posible spam"
+            java.util.Set<String> vistos = new java.util.HashSet<>(Datos.prefs(this).getStringSet("sms_spam", java.util.Collections.emptySet()));
+            vistos.add(Reglas.normalizar(remitente, Datos.codigoPais(this)));
+            Datos.prefs(this).edit().putStringSet("sms_spam", vistos).apply();
             Datos.anotar(this, "SMS de " + remitente);
         }
     }
