@@ -30,6 +30,7 @@ import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -146,7 +147,7 @@ public class MainActivity extends Activity {
         fila.addView(logo, new LinearLayout.LayoutParams(e.dp(38), e.dp(38)));
         if (pestana == 0) {
             EditText buscar = new EditText(this);
-            buscar.setHint("Buscar en CeroSpam");
+            buscar.setHint("Buscar contacto o número");
             buscar.setText(busqueda);
             buscar.setTextSize(16);
             buscar.setSingleLine();
@@ -258,6 +259,7 @@ public class MainActivity extends Activity {
     private void recientes() {
         if (lista == null) return;
         lista.removeAllViews();
+        if (!busqueda.trim().isEmpty()) contactos(busqueda.trim());
         if (!tiene(Manifest.permission.READ_CALL_LOG)) {
             lista.addView(vacio("Activa el aviso para ver aquí tus llamadas."));
             return;
@@ -279,6 +281,33 @@ public class MainActivity extends Activity {
         }
         if (tarjeta.getChildCount() == 0) lista.addView(vacio("No hay llamadas para mostrar."));
         else lista.addView(tarjeta, margen());
+    }
+
+    // ===== BUSCAR CONTACTO (por nombre o número) =====
+    private void contactos(String q) {
+        if (!tiene(Manifest.permission.READ_CONTACTS)) {
+            lista.addView(boton("Permitir buscar en tus contactos", () ->
+                    requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 3)), margen());
+            return;
+        }
+        LinearLayout tarjeta = tarjeta();
+        Set<String> vistos = new HashSet<>();
+        Uri u = Uri.withAppendedPath(ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI, Uri.encode(q));
+        try (Cursor c = getContentResolver().query(u, new String[]{
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER}, null, null,
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE LOCALIZED")) {
+            while (c != null && tarjeta.getChildCount() < 40 && c.moveToNext()) {
+                String nombre = c.getString(0), numero = c.getString(1);
+                if (numero == null || !vistos.add(Reglas.normalizar(numero, Datos.codigoPais(this)))) continue;
+                String titulo = nombre != null ? nombre : numero;
+                tarjeta.addView(fila(titulo, Datos.bloqueado(this, numero, true), titulo, numero, GRIS,
+                        R.drawable.ic_telefono, () -> llamar(numero), () -> verFicha(numero, titulo)));
+            }
+        }
+        lista.addView(e.texto("Contactos", 16, TEXTO, true));
+        lista.addView(tarjeta.getChildCount() == 0 ? vacio("No hay contactos con ese nombre o número.") : tarjeta, margen());
+        lista.addView(e.texto("Llamadas", 16, TEXTO, true));
     }
 
     // ===== FICHA DE UN NÚMERO =====
