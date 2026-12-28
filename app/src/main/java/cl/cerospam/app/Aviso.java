@@ -85,7 +85,7 @@ final class Aviso {
         caja.setOrientation(LinearLayout.VERTICAL);
         caja.setPadding((int) (20 * d), (int) (16 * d), (int) (20 * d), (int) (16 * d));
         GradientDrawable fondo = new GradientDrawable();
-        fondo.setColor(Color.parseColor(sospechoso ? "#7A2A12" : "#0E1A2B"));
+        fondo.setColor(Color.parseColor(sospechoso ? "#B3261E" : "#0B6B45"));
         fondo.setCornerRadius(20 * d);
         caja.setBackground(fondo);
         linea(c, caja, "CeroSpam · llamada entrante", 13, Color.LTGRAY);
