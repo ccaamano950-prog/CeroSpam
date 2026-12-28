@@ -25,6 +25,8 @@ import android.widget.*;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -85,6 +87,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int codigo, int resultado, Intent datos) {
         super.onActivityResult(codigo, resultado, datos);
+        if (resultado == RESULT_OK && datos != null && datos.getData() != null) {
+            if (codigo == 5) respaldar(datos.getData());
+            if (codigo == 6) restaurar(datos.getData());
+        }
         if (codigo != 4 || resultado != RESULT_OK || datos == null || datos.getData() == null) return;
         try (FileOutputStream salida = new FileOutputStream(new File(getFilesDir(), "portada.jpg"))) {
             Bitmap b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), datos.getData()),
@@ -457,6 +463,54 @@ public class MainActivity extends Activity {
         interruptor(opciones, "Bloquear números extranjeros", "extranjeros", false);
         interruptor(opciones, "Bloquear números ocultos", "ocultos", false);
         contenido.addView(opciones, margen());
+
+        LinearLayout respaldo = tarjeta();
+        respaldo.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
+        respaldo.addView(e.texto("Respaldo de contactos", 17, TEXTO, true));
+        respaldo.addView(e.texto("Guárdalo en Google Drive, no solo en el teléfono: si te lo roban, "
+                + "lo recuperas desde el nuevo. Repítelo cuando agregues contactos.", 13, GRIS, false));
+        respaldo.addView(boton("Guardar respaldo", this::pedirRespaldo), margen());
+        respaldo.addView(boton("Recuperar contactos", () -> startActivityForResult(
+                new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 6)), margen());
+        contenido.addView(respaldo, margen());
+    }
+
+    // ===== RESPALDO DE CONTACTOS: un archivo .vcf que tú eliges dónde guardar =====
+    private void pedirRespaldo() {
+        if (!tiene(Manifest.permission.READ_CONTACTS)) {
+            requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 3);
+            return;
+        }
+        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("text/x-vcard").putExtra(Intent.EXTRA_TITLE, "contactos-cerospam.vcf"), 5);
+    }
+
+    private void respaldar(Uri destino) {
+        int guardados = 0, fallidos = 0;
+        try (OutputStream salida = getContentResolver().openOutputStream(destino, "wt");
+             Cursor c = getContentResolver().query(ContactsContract.Contacts.CONTENT_URI,
+                     new String[]{ContactsContract.Contacts.LOOKUP_KEY}, null, null, null)) {
+            while (c != null && c.moveToNext()) {
+                Uri uno = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_VCARD_URI, c.getString(0));
+                try (InputStream entrada = getContentResolver().openInputStream(uno)) {
+                    byte[] tramo = new byte[8192];
+                    for (int n; (n = entrada.read(tramo)) > 0; ) salida.write(tramo, 0, n);
+                    guardados++;
+                } catch (IOException | RuntimeException x) {
+                    fallidos++;
+                }
+            }
+            aviso("Respaldo guardado: " + guardados + " contactos"
+                    + (fallidos > 0 ? ". No se pudieron copiar " + fallidos : ""));
+        } catch (IOException | RuntimeException x) {
+            aviso("No se pudo guardar el respaldo");
+        }
+    }
+
+    /** La app de contactos del teléfono importa el archivo. */
+    private void restaurar(Uri archivo) {
+        abrir(new Intent(Intent.ACTION_VIEW).setDataAndType(archivo, "text/x-vcard")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
     }
 
     // ===== PIEZAS =====
