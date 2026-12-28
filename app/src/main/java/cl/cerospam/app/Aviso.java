@@ -55,7 +55,7 @@ final class Aviso {
             AudioManager audio = c.getSystemService(AudioManager.class);
             // En silencio o vibración no habla
             if (Datos.prefs(c).getBoolean("voz", true) && audio.getRingerMode() == AudioManager.RINGER_MODE_NORMAL) decir(c, frase);
-            HILO.postDelayed(() -> quitarAhora(c), 45000);
+            HILO.postDelayed(() -> quitarAhora(c), 90000);   // por si el teléfono no avisa que terminó
         });
     }
 
@@ -68,8 +68,19 @@ final class Aviso {
         voz = new TextToSpeech(c, estado -> {
             if (estado != TextToSpeech.SUCCESS || voz == null) return;
             voz.setLanguage(new Locale("es", "CL"));
-            voz.speak(frase, TextToSpeech.QUEUE_FLUSH, null, "quien");
+            repetir(c, frase);
         });
+    }
+
+    /** Lo repite mientras suena. Se detiene al contestar o cortar (ver Telefono), o al silenciar. */
+    private static void repetir(Context c, String frase) {
+        if (voz == null) return;
+        if (c.getSystemService(AudioManager.class).getRingerMode() != AudioManager.RINGER_MODE_NORMAL) {
+            voz.stop();
+            return;
+        }
+        if (!voz.isSpeaking()) voz.speak(frase, TextToSpeech.QUEUE_FLUSH, null, "quien");
+        HILO.postDelayed(() -> repetir(c, frase), 2500);
     }
 
     private static void quitarAhora(Context c) {
