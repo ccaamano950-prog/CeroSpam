@@ -7,104 +7,201 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0E1A2B;color:#fff;font:16px system-ui,sans-serif}
-main{max-width:460px;margin:auto;padding:16px}
-.demo{background:#3a3216;color:#ffe9a8;border-radius:10px;padding:10px;font-size:14px}
-img{width:110px;display:block;margin:16px auto 0}
+main{max-width:460px;margin:auto;padding:14px 16px 90px}
+.demo{background:#3a3216;color:#ffe9a8;border-radius:10px;padding:10px;font-size:14px;margin:0}
+.logo{width:100px;display:block;margin:14px auto 0;border-radius:20px}
 h1{text-align:center;margin:8px 0 14px}h1 i{color:#12C978;font-style:normal}
-h2{font-size:18px;margin:22px 0 8px}
+h2{font-size:18px;margin:20px 0 8px}
 button,input{font:inherit;color:#fff;width:100%;border:0;border-radius:10px;padding:12px;margin:5px 0;background:#24344a}
-input{background:transparent;border-bottom:1px solid #56657a;border-radius:0}
-.on{background:#0f7a4f}
-label{display:flex;justify-content:space-between;padding:9px 0}
-.sms{border-bottom:1px solid #24344a;padding:8px 0;color:#c9d1de}
-#log{white-space:pre-line;color:#c9d1de;line-height:1.7}
-#call{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000c;padding:20px}
-#box{width:100%;max-width:380px;border-radius:22px;padding:22px;text-align:center}
-#box h3{font-size:30px;margin:8px 0}#box small{opacity:.75}
-#box .w{background:#fff;color:#7a2a12;font-weight:700}
+input{background:#16263d}
+.on{background:#0f7a4f}.red{background:#8a3020}
+label{display:flex;justify-content:space-between;align-items:center;padding:9px 0}
+label input{width:22px;height:22px}
+.card{background:#16263d;border-radius:12px;padding:12px;margin:8px 0}
+small{color:#9fb0c6}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0a1320;padding:6px;gap:6px;max-width:460px;margin:auto}
+nav button{font-size:13px;padding:10px 4px;background:transparent}
+nav button[aria-pressed=true]{background:#24344a}
+[hidden]{display:none!important}
+#call{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000c;padding:18px;z-index:2}
+#box{width:100%;max-width:380px;max-height:90vh;overflow:auto;border-radius:22px;padding:20px;text-align:center}
+#box h3{font-size:28px;margin:6px 0}
 </style>
 </head>
 <body>
 <main>
-<p class="demo">Esto es una <b>demostración</b> con datos inventados. Una página web no puede bloquear llamadas ni leer tus mensajes.</p>
-<img src="logo.png" alt="">
+<p class="demo"><b>Demostración</b> con datos inventados. Esta página no bloquea llamadas reales ni lee tus mensajes.</p>
+<img class="logo" src="logo.png" alt="">
 <h1>Cer<i>o</i>Spam</h1>
-<button class="toggle on">✔ Bloqueo de llamadas activo</button>
-<button class="toggle on">✔ Aviso de quién llama activo</button>
-<button class="toggle on">✔ Filtro de SMS activo</button>
 
-<h2>Probar una llamada</h2>
-<button data-call="papa">📞 Llama Papá</button>
-<button data-call="spam">📞 Llama un sospechoso</button>
-<button data-call="809">📞 Llama un número 809</button>
+<section id="reg">
+  <h2>Registro</h2>
+  <input id="phone" type="tel" placeholder="Tu número, ej: +56 9 1234 5678">
+  <button id="send">Enviar PIN</button>
+  <div id="pinbox" hidden>
+    <p class="card">Demostración: no se envía ningún SMS. Tu PIN es <b id="code"></b></p>
+    <input id="pin" inputmode="numeric" placeholder="Escribe el PIN">
+    <button id="enter" class="on">Entrar</button>
+  </div>
+</section>
 
-<label>Decir quién llama en voz alta <input type="checkbox" id="voz" checked style="width:22px"></label>
-<label>Anti-bot (suena y corta) <input type="checkbox" checked style="width:22px"></label>
+<section id="home" hidden>
+  <div class="card" id="who"></div>
+  <button data-toggle="calls">Bloqueo de llamadas</button>
+  <button data-toggle="notice">Aviso de quién llama</button>
+  <button data-toggle="smsOn">Filtro de SMS</button>
+  <label>Decir quién llama en voz alta <input type="checkbox" data-set="voice"></label>
+  <label>Anti-bot (suena y corta) <input type="checkbox" data-set="antibot"></label>
+  <label>Bloquear números extranjeros <input type="checkbox" data-set="foreign"></label>
+  <label>Bloquear números ocultos <input type="checkbox" data-set="hidden"></label>
+  <button id="reset">Reiniciar demostración</button>
+</section>
 
-<h2>SMS sospechosos</h2>
-<div class="sms"><b>+56 9 0000 1111</b><br>Ganaste un premio, haz clic en www.ejemplo.com<button data-block="+56900001111">Bloquear este número</button></div>
+<section id="test" hidden>
+  <h2>Probar llamadas</h2>
+  <button data-call="papa">📞 Llama Papá</button>
+  <button data-call="unknown">📞 Número desconocido</button>
+  <button data-call="spam">📞 Posible spam (2 reportes)</button>
+  <button data-call="bot">🤖 Suena 1 segundo y corta</button>
+  <button data-call="p809">📞 Número 809 (publicidad)</button>
+  <button data-call="foreign">🌎 Número extranjero</button>
+  <button data-call="anon">🙈 Número oculto</button>
+</section>
 
-<h2>Prefijos bloqueados</h2>
-<input id="new" type="tel" placeholder="Ej: +56 600">
-<button id="add">Agregar prefijo o número</button>
-<div id="list"></div>
+<section id="smsv" hidden>
+  <h2>SMS sospechosos</h2>
+  <p><small>En la app instalable el filtro de SMS queda para más adelante.</small></p>
+  <div id="smslist"></div>
+</section>
 
-<h2>Bloqueados</h2>
-<div id="log">Todavía nada.</div>
+<section id="blockv" hidden>
+  <h2>Prefijos y números bloqueados</h2>
+  <input id="new" type="tel" placeholder="Ej: +56 600">
+  <button id="add">Agregar</button>
+  <div id="list"></div>
+  <h2>Mis contactos</h2><div id="contacts"></div>
+  <h2>Historial</h2><div id="log"></div>
+</section>
 </main>
-<div id="call"><div id="box"></div></div>
+<nav hidden>
+  <button data-tab="home">Inicio</button><button data-tab="test">Llamadas</button>
+  <button data-tab="smsv">SMS</button><button data-tab="blockv">Bloqueados</button>
+</nav>
+<div id="call" hidden><div id="box"></div></div>
 <script>
 const $ = id => document.getElementById(id);
-let blocked = ["+56600", "+56809"], log = [];
-const note = t => { log.unshift(new Date().toLocaleTimeString("es-CL", {hour: "2-digit", minute: "2-digit"}) + "  " + t); $("log").textContent = log.join("\n"); };
-const make = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+const KEY = "cerospam-demo";
+const fresh = () => ({ phone: "", calls: true, notice: true, smsOn: true, voice: true, antibot: true, foreign: false, hidden: false,
+  blocked: ["+56600", "+56809"], contacts: { "+56900004444": "Papá" }, reports: { "+56900005555": 2 }, mine: [], log: [] });
+let s = fresh();
+try { s = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
+const make = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text ?? ""; if (cls) e.className = cls; return e; };
+const button = (text, fn, cls) => { const b = make("button", text, cls); b.onclick = fn; return b; };
+const note = t => { s.log.unshift(new Date().toLocaleString("es-CL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + "  " + t); s.log = s.log.slice(0, 30); };
+const isBlocked = n => s.blocked.some(p => n.startsWith(p));
 
-function draw() {
-  $("list").replaceChildren(...blocked.map(p => {
-    const b = make("button", p + "   ✕");
-    b.onclick = () => { blocked = blocked.filter(x => x !== p); draw(); };
-    return b;
-  }));
+function block(n, why) { if (!isBlocked(n)) s.blocked.push(n); note(why + " " + n); draw(); }
+// Cada persona cuenta una vez; con 3 reportes queda bloqueado para todos
+function report(n) {
+  if (s.mine.includes(n)) return alert("Ya reportaste este número.");
+  s.mine.push(n);
+  const total = s.reports[n] = (s.reports[n] || 0) + 1;
+  if (total >= 3) { block(n, "3 reportes: bloqueado"); alert("Con 3 reportes, quedó bloqueado para todos."); }
+  else { note("Reportaste " + n + " (" + total + " de 3)"); draw(); alert("Reporte " + total + " de 3."); }
 }
-function block(n) { if (!blocked.includes(n)) blocked.push(n); note("Bloqueaste " + n); draw(); }
-function close() { $("call").style.display = "none"; window.speechSynthesis?.cancel(); }
+
 function say(text) {
-  if (!$("voz").checked || !window.speechSynthesis) return;
+  if (!s.voice || !window.speechSynthesis) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text); u.lang = "es-CL"; speechSynthesis.speak(u);
 }
-const calls = {
-  papa: { num: "+56900004444", name: "Papá", say: "Te está llamando Papá" },
-  spam: { num: "+56900005555", name: "Posible spam", say: "Te está llamando posible spam, te sugiero bloquearlo", spam: true },
-  "809": { num: "+56809000000" },
-};
-document.querySelectorAll("[data-call]").forEach(b => b.onclick = () => {
-  const c = calls[b.dataset.call];
-  if (c.name !== "Papá" && blocked.some(p => c.num.startsWith(p))) {
-    note("Llamada bloqueada " + c.num);
-    return alert("Llamada bloqueada: no suena.");
+function close() { $("call").hidden = true; window.speechSynthesis?.cancel(); }
+
+const numbers = { papa: "+56900004444", unknown: "+56900007777", spam: "+56900005555", bot: "+56900008888",
+  p809: "+56809000000", foreign: "+5491100000000", anon: "" };
+function call(kind) {
+  const n = numbers[kind], name = s.contacts[n];
+  const stop = !name && s.calls && (n ? isBlocked(n) || (s.foreign && !n.startsWith("+56")) : s.hidden);
+  if (stop) { note("Llamada bloqueada " + (n || "de número oculto")); draw(); return alert("Bloqueada: el teléfono no suena."); }
+  const suspicious = !name && n && ((s.reports[n] || 0) > 0 || !n.startsWith("+56"));
+  if (s.notice) {
+    const box = $("box");
+    box.style.background = suspicious ? "#7a2a12" : "#16263d";
+    const title = name || (suspicious ? "Posible spam" : "Número desconocido");
+    box.replaceChildren(make("small", "CeroSpam · llamada entrante"), make("h3", title), make("div", n || "Número oculto"));
+    if (s.reports[n]) box.append(make("small", s.reports[n] + " de 3 reportes"));
+    if (!name && n) box.append(
+      button("Guardar contacto", () => {
+        const who = prompt("Nombre del contacto");
+        if (who && who.trim()) { s.contacts[n] = who.trim().slice(0, 40); note("Guardaste a " + s.contacts[n]); draw(); close(); }
+      }),
+      button("Reportar spam", () => { close(); report(n); }, "red"),
+      button("Bloquear número", () => { close(); block(n, "Bloqueaste"); }, "red"));
+    box.append(button("Cerrar aviso", close));
+    $("call").hidden = false;
+    say(name ? "Te está llamando " + name : suspicious ? "Te está llamando posible spam, te sugiero bloquearlo" : "Te está llamando un número desconocido");
   }
-  const name = c.name || "Número desconocido", box = $("box");
-  box.style.background = c.spam ? "#7a2a12" : "#16263d";
-  box.replaceChildren(make("small", "CeroSpam · llamada entrante"), make("h3", name), make("div", c.num));
-  if (c.spam) { const w = make("button", "Bloquear número", "w"); w.onclick = () => { block(c.num); close(); }; box.append(w); }
-  const x = make("button", "Cerrar aviso"); x.onclick = close; box.append(x);
-  $("call").style.display = "flex";
-  say(c.say || "Te está llamando un número desconocido");
-});
-document.querySelectorAll("[data-block]").forEach(b => b.onclick = () => block(b.dataset.block));
-document.querySelectorAll(".toggle").forEach(b => b.onclick = () => {
-  const off = b.classList.toggle("on");
-  b.textContent = off ? "✔ " + b.textContent.replace(/^Activar /, "").replace(/^./, m => m.toUpperCase()) + " activo"
-                      : "Activar " + b.textContent.replace("✔ ", "").replace(" activo", "").toLowerCase();
-});
+  if (kind === "bot" && s.antibot && !name) setTimeout(() => {
+    close(); block(n, "Anti-bot: bloqueado");
+    alert("Cortaron en 1 segundo. Anti-bot lo bloqueó para la próxima vez.");
+  }, 1500);
+}
+
+function draw() {
+  save();
+  const inside = !!s.phone;
+  $("reg").hidden = inside; document.querySelector("nav").hidden = !inside;
+  if (!inside) return;
+  $("who").textContent = "👤 " + s.phone;
+  document.querySelectorAll("[data-toggle]").forEach(b => {
+    const k = b.dataset.toggle, label = { calls: "Bloqueo de llamadas", notice: "Aviso de quién llama", smsOn: "Filtro de SMS" }[k];
+    b.textContent = s[k] ? "✔ " + label + " activo" : "Activar " + label.toLowerCase();
+    b.className = s[k] ? "on" : "";
+  });
+  document.querySelectorAll("[data-set]").forEach(c => c.checked = s[c.dataset.set]);
+
+  const sms = [["+56900001111", "Ganaste un premio, haz clic en www.ejemplo.com"], ["+56900002222", "Tu paquete está retenido, ingresa aquí: ejemplo.info"]];
+  $("smslist").replaceChildren(...(!s.smsOn ? [make("p", "El filtro de SMS está apagado.")] : sms.map(([n, text]) => {
+    const d = make("div", "", "card");
+    d.append(make("b", n), make("div", text),
+      isBlocked(n) ? make("small", "Bloqueado") : button("Bloquear número", () => block(n, "Bloqueaste SMS de"), "red"),
+      button("Reportar spam", () => report(n)));
+    return d;
+  })));
+  $("list").replaceChildren(...s.blocked.map(p => button(p + "   ✕", () => { s.blocked = s.blocked.filter(x => x !== p); draw(); })));
+  $("contacts").replaceChildren(...Object.entries(s.contacts).map(([n, name]) => make("div", name + " · " + n, "card")));
+  $("log").replaceChildren(...(s.log.length ? s.log.map(t => make("div", t, "card")) : [make("small", "Todavía nada.")]));
+}
+function tab(id) {
+  ["home", "test", "smsv", "blockv"].forEach(t => $(t).hidden = t !== id);
+  document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-pressed", b.dataset.tab === id));
+  scrollTo(0, 0);
+}
+
+let pin = "";
+$("send").onclick = () => {
+  if (!/^\+?[0-9]{8,15}$/.test($("phone").value.replace(/[ -]/g, ""))) return alert("Escribe un número válido.");
+  pin = String(Math.floor(1000 + Math.random() * 9000));
+  $("code").textContent = pin; $("pinbox").hidden = false;
+};
+$("enter").onclick = () => {
+  if ($("pin").value.trim() !== pin) return alert("PIN incorrecto.");
+  s.phone = $("phone").value.trim(); draw(); tab("home");
+};
 $("add").onclick = () => {
   const p = $("new").value.replace(/[^0-9+]/g, "");
-  if (!/^\+[0-9]{4,15}$/.test(p)) return alert("Escríbelo con + y el código del país");
-  if (!blocked.includes(p)) blocked.push(p);
+  if (!/^\+[0-9]{4,15}$/.test(p)) return alert("Escríbelo con + y el código del país.");
+  if (!s.blocked.includes(p)) s.blocked.push(p);
   $("new").value = ""; draw();
 };
+$("reset").onclick = () => { s = fresh(); $("pinbox").hidden = true; $("phone").value = $("pin").value = ""; ["home","test","smsv","blockv"].forEach(t => $(t).hidden = true); draw(); };
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => tab(b.dataset.tab));
+document.querySelectorAll("[data-call]").forEach(b => b.onclick = () => call(b.dataset.call));
+document.querySelectorAll("[data-toggle]").forEach(b => b.onclick = () => { s[b.dataset.toggle] = !s[b.dataset.toggle]; draw(); });
+document.querySelectorAll("[data-set]").forEach(c => c.onchange = () => { s[c.dataset.set] = c.checked; draw(); });
 draw();
+if (s.phone) tab("home");
 </script>
 </body>
 </html>
