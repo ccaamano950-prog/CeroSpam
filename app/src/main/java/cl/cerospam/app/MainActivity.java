@@ -5,13 +5,19 @@ import android.app.Activity;
 import android.app.role.RoleManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
 import android.widget.*;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.util.Set;
 
 public class MainActivity extends Activity {
@@ -29,6 +35,25 @@ public class MainActivity extends Activity {
         setContentView(s);
     }
 
+    /** Guarda una copia achicada de la foto elegida. No necesita permisos. */
+    @Override
+    protected void onActivityResult(int codigo, int resultado, Intent datos) {
+        super.onActivityResult(codigo, resultado, datos);
+        if (codigo != 4 || resultado != RESULT_OK || datos == null || datos.getData() == null) return;
+        try (FileOutputStream salida = new FileOutputStream(new File(getFilesDir(), "portada.jpg"))) {
+            Bitmap b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), datos.getData()),
+                    (dec, info, src) -> {
+                        int ancho = info.getSize().getWidth(), alto = info.getSize().getHeight();
+                        if (ancho > 1080) dec.setTargetSize(1080, Math.max(1, alto * 1080 / ancho));
+                        dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    });
+            b.compress(Bitmap.CompressFormat.JPEG, 85, salida);
+        } catch (IOException e) {
+            Toast.makeText(this, "No se pudo abrir esa imagen", Toast.LENGTH_LONG).show();
+        }
+        dibujar();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -42,6 +67,34 @@ public class MainActivity extends Activity {
         caja.addView(logo, new LinearLayout.LayoutParams(dp(110), dp(110)) {{ gravity = Gravity.CENTER_HORIZONTAL; }});
         TextView nombre = texto("CeroSpam", 28, Color.WHITE);
         nombre.setGravity(Gravity.CENTER);
+
+        // ===== PERFIL: número y foto de portada (quedan solo en este teléfono) =====
+        File foto = new File(getFilesDir(), "portada.jpg");
+        if (foto.exists()) {
+            ImageView portada = new ImageView(this);
+            portada.setImageBitmap(BitmapFactory.decodeFile(foto.getPath()));
+            portada.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            caja.addView(portada, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(160)));
+        }
+        String miNumero = Datos.prefs(this).getString("numero", "");
+        if (miNumero.isEmpty()) {
+            EditText campo = new EditText(this);
+            campo.setHint("Tu número, ej: +56 9 1234 5678");
+            campo.setInputType(InputType.TYPE_CLASS_PHONE);
+            caja.addView(campo);
+            boton("Guardar mi número", () -> {
+                String n = campo.getText().toString().replaceAll("[^0-9+]", "");
+                if (!n.matches("\\+?[0-9]{8,15}")) {
+                    Toast.makeText(this, "Escribe un número válido", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Datos.prefs(this).edit().putString("numero", n).apply();
+                dibujar();
+            });
+        } else texto("Mi número: " + miNumero, 16, Color.LTGRAY);
+        boton(foto.exists() ? "Cambiar foto de portada" : "Poner foto de portada", () ->
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 4));
 
         RoleManager roles = getSystemService(RoleManager.class);
         boolean llamadas = roles.isRoleHeld(RoleManager.ROLE_CALL_SCREENING);
