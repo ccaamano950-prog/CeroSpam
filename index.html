@@ -168,7 +168,7 @@ function sheet(n, ringing) {
   const acts = make("div", "", "acts");
   const act = (icon, text, fn) => { const b = button("", fn); b.append(make("span", icon), text); acts.append(b); };
   const soon = () => alert("En la demostración no se llama ni se envían mensajes.");
-  act("📞", "Llamar", soon); act("💬", "Mensaje", soon); act("🟢", "Wizzap", soon);
+  act("📞", "Llamar", soon); act("💬", "Mensaje", soon); act("🟢", "Wizzap", () => location.href = "wizzap.html");
   if (n) isBlocked(n) ? act("↺", "Desbloquear", () => { s.blocked = s.blocked.filter(p => !n.startsWith(p)); note("Desbloqueaste " + n); draw(); sheet(n); })
                       : act("🚫", "Bloquear", () => { block(n, "Bloqueaste"); sheet(n); });
   col.append(hero, acts);
