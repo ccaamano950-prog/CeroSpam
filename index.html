@@ -6,93 +6,116 @@
 <title>CeroSpam</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0E1A2B;color:#fff;font:16px system-ui,sans-serif}
-main{max-width:460px;margin:auto;padding:14px 16px 90px}
-.demo{background:#3a3216;color:#ffe9a8;border-radius:10px;padding:10px;font-size:14px;margin:0}
-.logo{width:100px;display:block;margin:14px auto 0;border-radius:20px}
-h1{text-align:center;margin:8px 0 14px}h1 i{color:#12C978;font-style:normal}
-h2{font-size:18px;margin:20px 0 8px}
-button,input{font:inherit;color:#fff;width:100%;border:0;border-radius:10px;padding:12px;margin:5px 0;background:#24344a}
-input{background:#16263d}
-.on{background:#0f7a4f}.red{background:#8a3020}
-label{display:flex;justify-content:space-between;align-items:center;padding:9px 0}
-label input{width:22px;height:22px}
-.card{background:#16263d;border-radius:12px;padding:12px;margin:8px 0}
-small{color:#9fb0c6}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0a1320;padding:6px;gap:6px;max-width:460px;margin:auto}
-nav button{font-size:13px;padding:10px 4px;background:transparent}
-nav button[aria-pressed=true]{background:#24344a}
+:root{--g:#0b8f5a;--soft:#dff5ea;--ink:#14202f;--mut:#68758a;--line:#e3e8ee}
+body{margin:0;background:#fff;color:var(--ink);font:16px system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:10px 14px 96px}
+.demo{font-size:12px;color:#7a5d00;background:#fff4cc;border-radius:8px;padding:6px 10px;margin:0 0 10px}
 [hidden]{display:none!important}
-#call{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000c;padding:18px;z-index:2}
-#box{width:100%;max-width:380px;max-height:90vh;overflow:auto;border-radius:22px;padding:20px;text-align:center}
-#box h3{font-size:28px;margin:6px 0}
+button,input{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input{cursor:text;min-width:0}
+.field{width:100%;border:1px solid var(--line);border-radius:12px;padding:13px;margin:6px 0}
+.big{width:100%;background:var(--g);color:#fff;border-radius:12px;padding:13px;margin:6px 0;font-weight:600}
+.alt{background:#eef1f5;color:var(--ink)}
+.top{display:flex;gap:10px;align-items:center;box-shadow:0 1px 6px #0002;border-radius:14px;padding:8px 10px}
+.top img{width:40px;height:40px;border-radius:50%}.top input{flex:1}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px}
+.chips button{border:1px solid var(--line);border-radius:22px;padding:8px 18px;white-space:nowrap}
+.chips button[aria-pressed=true]{background:var(--soft);border-color:var(--soft);color:var(--g);font-weight:600}
+h2{font-size:17px;margin:18px 0 8px}
+.favs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px;text-align:center;font-size:14px}
+.av{width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:600}
+.favs .av{width:68px;height:68px;font-size:30px;margin:0 auto 4px}
+.row{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:10px 2px}
+.row .t{flex:1;min-width:0}.row small{display:block;color:var(--mut);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.red{color:#d13a2a}
+.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cats button{border:1px solid var(--line);border-radius:16px;padding:12px 4px;font-size:14px}
+.cats button[aria-pressed=true]{background:var(--soft);border-color:var(--g)}
+.cats b{display:block;font-size:20px;color:var(--g)}
+.sw{display:flex;justify-content:space-between;align-items:center;padding:13px 2px;border-bottom:1px solid var(--line)}
+.sw input{width:22px;height:22px;accent-color:var(--g)}
+nav{position:fixed;bottom:0;left:0;right:0;max-width:460px;margin:auto;display:flex;background:#fff;border-top:1px solid var(--line);padding:6px}
+nav button{flex:1;font-size:12px;color:var(--mut)}
+nav span{display:block;font-size:20px;border-radius:18px;margin:0 8px 2px;padding:2px 0}
+nav button[aria-pressed=true]{color:var(--ink);font-weight:700}nav button[aria-pressed=true] span{background:var(--soft)}
+#sheet{position:fixed;inset:0;z-index:2;background:#0d1117;color:#fff;overflow:auto}
+.col{max-width:460px;margin:auto}
+.hero{text-align:center;padding:18px 16px 24px;background:linear-gradient(#0f6e4a,#0e1a2b)}
+.hero.bad{background:linear-gradient(#e64632,#4a150e)}
+.hero .av{width:110px;height:110px;font-size:52px;margin:14px auto}
+.hero h3{font-size:30px;margin:4px 0}
+.pill{display:inline-block;background:#ffffffd0;color:#7a1e12;border-radius:20px;padding:6px 16px;font-weight:600;margin:6px}
+.acts{display:grid;grid-template-columns:repeat(4,1fr);padding:16px 6px;text-align:center;font-size:13px}
+.acts span{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#ffffff1a;margin:0 auto 6px;font-size:24px}
+.opt{display:block;width:100%;text-align:left;padding:15px 20px;border-top:1px solid #ffffff1a}
+.hint{padding:0 20px;color:#9fb0c6;font-size:14px}
 </style>
 </head>
 <body>
 <main>
-<p class="demo"><b>Demostración</b> con datos inventados. Esta página no bloquea llamadas reales ni lee tus mensajes.</p>
-<img class="logo" src="logo.png" alt="">
-<h1>Cer<i>o</i>Spam</h1>
+<p class="demo">Demostración con datos inventados: no bloquea llamadas reales ni lee tus mensajes.</p>
 
 <section id="reg">
-  <h2>Registro</h2>
-  <input id="phone" type="tel" placeholder="Tu número, ej: +56 9 1234 5678">
-  <button id="send">Enviar PIN</button>
+  <img src="logo.png" alt="" style="width:120px;display:block;margin:20px auto;border-radius:24px">
+  <h2 style="text-align:center">Entra a CeroSpam</h2>
+  <input class="field" id="phone" type="tel" placeholder="Tu número, ej: +56 9 1234 5678">
+  <button class="big" id="send">Enviar PIN</button>
   <div id="pinbox" hidden>
-    <p class="card">Demostración: no se envía ningún SMS. Tu PIN es <b id="code"></b></p>
-    <input id="pin" inputmode="numeric" placeholder="Escribe el PIN">
-    <button id="enter" class="on">Entrar</button>
+    <p>Demostración: no llega SMS. Tu PIN es <b id="code"></b></p>
+    <input class="field" id="pin" inputmode="numeric" placeholder="Escribe el PIN">
+    <button class="big" id="enter">Entrar</button>
   </div>
 </section>
 
-<section id="home" hidden>
-  <div class="card" id="who"></div>
-  <button data-toggle="calls">Bloqueo de llamadas</button>
-  <button data-toggle="notice">Aviso de quién llama</button>
-  <button data-toggle="smsOn">Filtro de SMS</button>
-  <label>Decir quién llama en voz alta <input type="checkbox" data-set="voice"></label>
-  <label>Anti-bot (suena y corta) <input type="checkbox" data-set="antibot"></label>
-  <label>Bloquear números extranjeros <input type="checkbox" data-set="foreign"></label>
-  <label>Bloquear números ocultos <input type="checkbox" data-set="hidden"></label>
-  <button id="reset">Reiniciar demostración</button>
-</section>
+<section id="app" hidden>
+  <div class="top"><img src="logo.png" alt="CeroSpam"><input id="q" type="search" placeholder="Buscar números y nombres"></div>
 
-<section id="test" hidden>
-  <h2>Probar llamadas</h2>
-  <button data-call="papa">📞 Llama Papá</button>
-  <button data-call="unknown">📞 Número desconocido</button>
-  <button data-call="spam">📞 Posible spam (2 reportes)</button>
-  <button data-call="bot">🤖 Suena 1 segundo y corta</button>
-  <button data-call="p809">📞 Número 809 (publicidad)</button>
-  <button data-call="foreign">🌎 Número extranjero</button>
-  <button data-call="anon">🙈 Número oculto</button>
-</section>
+  <div id="home">
+    <div class="chips" id="chips"></div>
+    <div class="favs" id="favs"></div>
+    <h2>Recientes</h2><div id="calls"></div>
+    <h2>Probar una llamada</h2>
+    <div class="chips" style="flex-wrap:wrap">
+      <button data-call="papa">Papá</button><button data-call="unknown">Desconocido</button><button data-call="spam">Posible spam</button>
+      <button data-call="bot">Suena y corta</button><button data-call="p809">809</button><button data-call="foreign">Extranjero</button><button data-call="anon">Oculto</button>
+    </div>
+  </div>
 
-<section id="smsv" hidden>
-  <h2>SMS sospechosos</h2>
-  <p><small>En la app instalable el filtro de SMS queda para más adelante.</small></p>
-  <div id="smslist"></div>
-</section>
+  <div id="smsv" hidden>
+    <h2>Categorías</h2><div class="cats" id="cats"></div>
+    <h2>Mensajes</h2><div id="smslist"></div>
+  </div>
 
-<section id="blockv" hidden>
-  <h2>Prefijos y números bloqueados</h2>
-  <input id="new" type="tel" placeholder="Ej: +56 600">
-  <button id="add">Agregar</button>
-  <div id="list"></div>
-  <h2>Mis contactos</h2><div id="contacts"></div>
-  <h2>Historial</h2><div id="log"></div>
+  <div id="blockv" hidden>
+    <h2>Prefijos y números bloqueados</h2>
+    <input class="field" id="new" type="tel" placeholder="Ej: +56 600">
+    <button class="big" id="add">Bloquear</button>
+    <div id="list"></div>
+  </div>
+
+  <div id="set" hidden>
+    <h2 id="who"></h2>
+    <label class="sw">Bloqueo de llamadas <input type="checkbox" data-set="calls"></label>
+    <label class="sw">Aviso de quién llama <input type="checkbox" data-set="notice"></label>
+    <label class="sw">Filtro de SMS <input type="checkbox" data-set="smsOn"></label>
+    <label class="sw">Decir quién llama en voz alta <input type="checkbox" data-set="voice"></label>
+    <label class="sw">Anti-bot (suena y corta) <input type="checkbox" data-set="antibot"></label>
+    <label class="sw">Bloquear extranjeros <input type="checkbox" data-set="foreign"></label>
+    <label class="sw">Bloquear ocultos <input type="checkbox" data-set="hidden"></label>
+    <button class="big alt" id="reset">Reiniciar demostración</button>
+  </div>
 </section>
 </main>
 <nav hidden>
-  <button data-tab="home">Inicio</button><button data-tab="test">Llamadas</button>
-  <button data-tab="smsv">SMS</button><button data-tab="blockv">Bloqueados</button>
+  <button data-tab="home"><span>📞</span>Llamadas</button><button data-tab="smsv"><span>💬</span>Mensajes</button>
+  <button data-tab="blockv"><span>🚫</span>Bloqueados</button><button data-tab="set"><span>⚙️</span>Ajustes</button>
 </nav>
-<div id="call" hidden><div id="box"></div></div>
+<div id="sheet" hidden></div>
 <script>
 const $ = id => document.getElementById(id);
 const KEY = "cerospam-demo";
 const fresh = () => ({ phone: "", calls: true, notice: true, smsOn: true, voice: true, antibot: true, foreign: false, hidden: false,
-  blocked: ["+56600", "+56809"], contacts: { "+56900004444": "Papá" }, reports: { "+56900005555": 2 }, mine: [], log: [] });
+  blocked: ["+56600", "+56809"], contacts: { "+56900004444": "Papá", "+56900004445": "Mamá" }, reports: { "+56900005555": 2, "+56900001111": 1, "+56900002222": 1 }, recent: [], mine: [], log: [] });
 let s = fresh();
 try { s = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
@@ -116,69 +139,108 @@ function say(text) {
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text); u.lang = "es-CL"; speechSynthesis.speak(u);
 }
-function close() { $("call").hidden = true; window.speechSynthesis?.cancel(); }
+function close() { $("sheet").hidden = true; window.speechSynthesis?.cancel(); }
 
 const numbers = { papa: "+56900004444", unknown: "+56900007777", spam: "+56900005555", bot: "+56900008888",
   p809: "+56809000000", foreign: "+5491100000000", anon: "" };
+const COLORS = [["#dff5ea","#0b6b45"],["#e6dcf7","#46247a"],["#d9ecf2","#0b5f6b"],["#fde6d8","#8a3a10"]];
+function avatar(name, bad) {
+  const a = make("span", bad ? "⊘" : /^[+0-9]/.test(name) || !name ? "👤" : name[0].toUpperCase(), "av");
+  const [bg, fg] = bad ? ["#fbdcd8", "#b02a1c"] : COLORS[(name.charCodeAt(0) || 0) % COLORS.length];
+  a.style.background = bg; a.style.color = fg; return a;
+}
+const bad = n => !!n && !s.contacts[n] && (isBlocked(n) || (s.reports[n] || 0) > 0 || !n.startsWith("+56"));
+const label = n => s.contacts[n] || n || "Número oculto";
+
+// Ficha de un número; con ringing=true es el aviso de llamada entrante
+function sheet(n, ringing) {
+  const name = s.contacts[n], danger = bad(n), col = make("div", "", "col"), hero = make("div", "", "hero" + (danger ? " bad" : ""));
+  hero.append(make("small", ringing ? "CeroSpam · llamada entrante" : "CeroSpam"), avatar(label(n), danger),
+    make("h3", name || (danger ? "Posible spam" : "Número desconocido")), make("div", n || "Número oculto"));
+  if (s.reports[n]) hero.append(make("span", "⚠ " + s.reports[n] + " de 3 reportes", "pill"));
+  const acts = make("div", "", "acts");
+  const act = (icon, text, fn) => { const b = button("", fn); b.append(make("span", icon), text); acts.append(b); };
+  const soon = () => alert("En la demostración no se llama ni se envían mensajes.");
+  act("📞", "Llamar", soon); act("💬", "Mensaje", soon); act("🟢", "WhatsApp", soon);
+  if (n) isBlocked(n) ? act("↺", "Desbloquear", () => { s.blocked = s.blocked.filter(p => !n.startsWith(p)); note("Desbloqueaste " + n); draw(); sheet(n); })
+                      : act("🚫", "Bloquear", () => { block(n, "Bloqueaste"); sheet(n); });
+  col.append(hero, acts);
+  if (n && !name) col.append(
+    button("✎ Guardar contacto con nombre", () => {
+      const who = prompt("Nombre del contacto");
+      if (who && who.trim()) { s.contacts[n] = who.trim().slice(0, 40); note("Guardaste a " + s.contacts[n]); draw(); close(); }
+    }, "opt"),
+    button("⚠ Reportar como spam", () => { close(); report(n); }, "opt"));
+  col.append(button("✕ Cerrar", close, "opt"));
+  $("sheet").replaceChildren(col); $("sheet").hidden = false;
+}
+
 function call(kind) {
   const n = numbers[kind], name = s.contacts[n];
   const stop = !name && s.calls && (n ? isBlocked(n) || (s.foreign && !n.startsWith("+56")) : s.hidden);
+  s.recent.unshift({ n, stop }); s.recent = s.recent.slice(0, 15);
   if (stop) { note("Llamada bloqueada " + (n || "de número oculto")); draw(); return alert("Bloqueada: el teléfono no suena."); }
-  const suspicious = !name && n && ((s.reports[n] || 0) > 0 || !n.startsWith("+56"));
+  draw();
   if (s.notice) {
-    const box = $("box");
-    box.style.background = suspicious ? "#7a2a12" : "#16263d";
-    const title = name || (suspicious ? "Posible spam" : "Número desconocido");
-    box.replaceChildren(make("small", "CeroSpam · llamada entrante"), make("h3", title), make("div", n || "Número oculto"));
-    if (s.reports[n]) box.append(make("small", s.reports[n] + " de 3 reportes"));
-    if (!name && n) box.append(
-      button("Guardar contacto", () => {
-        const who = prompt("Nombre del contacto");
-        if (who && who.trim()) { s.contacts[n] = who.trim().slice(0, 40); note("Guardaste a " + s.contacts[n]); draw(); close(); }
-      }),
-      button("Reportar spam", () => { close(); report(n); }, "red"),
-      button("Bloquear número", () => { close(); block(n, "Bloqueaste"); }, "red"));
-    box.append(button("Cerrar aviso", close));
-    $("call").hidden = false;
-    say(name ? "Te está llamando " + name : suspicious ? "Te está llamando posible spam, te sugiero bloquearlo" : "Te está llamando un número desconocido");
+    sheet(n, true);
+    say(name ? "Te está llamando " + name : bad(n) ? "Te está llamando posible spam, te sugiero bloquearlo" : "Te está llamando un número desconocido");
   }
   if (kind === "bot" && s.antibot && !name) setTimeout(() => {
     close(); block(n, "Anti-bot: bloqueado");
     alert("Cortaron en 1 segundo. Anti-bot lo bloqueó para la próxima vez.");
-  }, 1500);
+  }, 2500);
 }
+
+function row(n, sub, stopped) {
+  const b = button("", () => sheet(n), "row"), t = make("span", "", "t"), title = make("b", label(n), bad(n) ? "red" : "");
+  t.append(title, make("small", sub));
+  b.append(avatar(label(n), stopped || bad(n)), t, make("span", "📞"));
+  return b;
+}
+const SMS = [["+56900001111", "Ganaste un premio, haz clic en www.ejemplo.com"], ["+56900002222", "Tu paquete está retenido, ingresa aquí: ejemplo.info"],
+  ["+56900004444", "Hijo, llámame cuando puedas"], ["+56900007777", "Hola, confirmo la hora de mañana"]];
+let filter = "Todos", cat = "Bandeja";
 
 function draw() {
   save();
   const inside = !!s.phone;
-  $("reg").hidden = inside; document.querySelector("nav").hidden = !inside;
+  $("reg").hidden = inside; $("app").hidden = !inside; document.querySelector("nav").hidden = !inside;
   if (!inside) return;
   $("who").textContent = "👤 " + s.phone;
-  document.querySelectorAll("[data-toggle]").forEach(b => {
-    const k = b.dataset.toggle, label = { calls: "Bloqueo de llamadas", notice: "Aviso de quién llama", smsOn: "Filtro de SMS" }[k];
-    b.textContent = s[k] ? "✔ " + label + " activo" : "Activar " + label.toLowerCase();
-    b.className = s[k] ? "on" : "";
-  });
   document.querySelectorAll("[data-set]").forEach(c => c.checked = s[c.dataset.set]);
+  const q = $("q").value.toLowerCase(), match = n => (label(n) + " " + n).toLowerCase().includes(q);
 
-  const sms = [["+56900001111", "Ganaste un premio, haz clic en www.ejemplo.com"], ["+56900002222", "Tu paquete está retenido, ingresa aquí: ejemplo.info"]];
-  $("smslist").replaceChildren(...(!s.smsOn ? [make("p", "El filtro de SMS está apagado.")] : sms.map(([n, text]) => {
-    const d = make("div", "", "card");
-    d.append(make("b", n), make("div", text),
-      isBlocked(n) ? make("small", "Bloqueado") : button("Bloquear número", () => block(n, "Bloqueaste SMS de"), "red"),
-      button("Reportar spam", () => report(n)));
+  $("chips").replaceChildren(...["Todos", "Bloqueadas", "No es spam", "Spam"].map(f => {
+    const b = button(f, () => { filter = f; draw(); });
+    b.setAttribute("aria-pressed", f === filter); return b;
+  }));
+  $("favs").replaceChildren(...Object.entries(s.contacts).slice(0, 4).map(([n, name]) => {
+    const b = button("", () => sheet(n)); b.append(avatar(name), name); return b;
+  }));
+  const calls = s.recent.filter(c => match(c.n) && (filter === "Todos" || (filter === "Bloqueadas" ? c.stop : filter === "Spam" ? bad(c.n) : !bad(c.n))));
+  $("calls").replaceChildren(...(calls.length ? calls.map(c => row(c.n, c.stop ? "⊘ Bloqueada" : "↙ Entrante", c.stop)) : [make("small", "No hay llamadas todavía.")]));
+
+  const isSpam = ([n]) => s.smsOn && bad(n);
+  const groups = { "Bandeja": SMS.filter(m => !isSpam(m)), "Spam": SMS.filter(isSpam), "Todos": SMS };
+  $("cats").replaceChildren(...Object.entries(groups).map(([g, list]) => {
+    const b = button("", () => { cat = g; draw(); }); b.append(make("b", list.length), g);
+    b.setAttribute("aria-pressed", g === cat); return b;
+  }));
+  // En la demostración, los mensajes con gancho cuentan como spam
+  const msgs = groups[cat].filter(m => match(m[0]));
+  $("smslist").replaceChildren(...(msgs.length ? msgs.map(([n, text]) => row(n, text)) : [make("small", "Nada por aquí.")]));
+
+  $("list").replaceChildren(...s.blocked.map(p => {
+    const d = make("div", "", "row"), t = make("span", p, "t");
+    d.append(avatar(p, true), t, button("Quitar", () => { s.blocked = s.blocked.filter(x => x !== p); draw(); }, "red"));
     return d;
-  })));
-  $("list").replaceChildren(...s.blocked.map(p => button(p + "   ✕", () => { s.blocked = s.blocked.filter(x => x !== p); draw(); })));
-  $("contacts").replaceChildren(...Object.entries(s.contacts).map(([n, name]) => make("div", name + " · " + n, "card")));
-  $("log").replaceChildren(...(s.log.length ? s.log.map(t => make("div", t, "card")) : [make("small", "Todavía nada.")]));
+  }));
 }
 function tab(id) {
-  ["home", "test", "smsv", "blockv"].forEach(t => $(t).hidden = t !== id);
+  ["home", "smsv", "blockv", "set"].forEach(t => $(t).hidden = t !== id);
   document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-pressed", b.dataset.tab === id));
   scrollTo(0, 0);
 }
-
 let pin = "";
 $("send").onclick = () => {
   if (!/^\+?[0-9]{8,15}$/.test($("phone").value.replace(/[ -]/g, ""))) return alert("Escribe un número válido.");
@@ -195,13 +257,14 @@ $("add").onclick = () => {
   if (!s.blocked.includes(p)) s.blocked.push(p);
   $("new").value = ""; draw();
 };
-$("reset").onclick = () => { s = fresh(); $("pinbox").hidden = true; $("phone").value = $("pin").value = ""; ["home","test","smsv","blockv"].forEach(t => $(t).hidden = true); draw(); };
+$("reset").onclick = () => { s = fresh(); $("pinbox").hidden = true; $("phone").value = $("pin").value = ""; close(); draw(); };
 document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => tab(b.dataset.tab));
 document.querySelectorAll("[data-call]").forEach(b => b.onclick = () => call(b.dataset.call));
 document.querySelectorAll("[data-toggle]").forEach(b => b.onclick = () => { s[b.dataset.toggle] = !s[b.dataset.toggle]; draw(); });
 document.querySelectorAll("[data-set]").forEach(c => c.onchange = () => { s[c.dataset.set] = c.checked; draw(); });
+$("q").oninput = draw;
 draw();
-if (s.phone) tab("home");
+tab("home");
 </script>
 </body>
 </html>
