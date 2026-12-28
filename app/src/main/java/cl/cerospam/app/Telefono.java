@@ -11,7 +11,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.CallLog;
 import android.telephony.TelephonyManager;
-import java.util.Set;
 
 /** Sigue el estado de la llamada: quita el aviso y detecta llamadas "anti-bot". */
 public class Telefono extends BroadcastReceiver {
@@ -46,9 +45,8 @@ public class Telefono extends BroadcastReceiver {
             if (r == null || !r.moveToFirst() || r.getInt(1) != CallLog.Calls.MISSED_TYPE) return;
             String numero = r.getString(0);
             if (numero == null || numero.isEmpty() || Aviso.contacto(c, numero) != null) return;
-            Set<String> set = Datos.prefijos(c);
-            set.add(Reglas.normalizar(numero, Datos.codigoPais(c)));
-            Datos.guardarPrefijos(c, set);
+            if (Datos.permitido(c, numero)) return;   // si lo desbloqueaste, no se vuelve a bloquear
+            Datos.bloquear(c, numero);
             Datos.anotar(c, "Anti-bot: bloqueado " + numero);
         }
     }

@@ -29,6 +29,64 @@ final class Datos {
         prefs(c).edit().putStringSet("prefijos", new TreeSet<>(s)).apply();
     }
 
+    // ===== REPORTAR, BLOQUEAR Y DESBLOQUEAR =====
+    private static Set<String> conjunto(Context c, String clave) {
+        return new TreeSet<>(prefs(c).getStringSet(clave, new TreeSet<>()));
+    }
+
+    private static String norma(Context c, String numero) {
+        return Reglas.normalizar(numero, codigoPais(c));
+    }
+
+    /** Motivo con que reportaste el número, o null si no lo reportaste. */
+    static String motivo(Context c, String numero) {
+        return prefs(c).getString("motivo_" + norma(c, numero), null);
+    }
+
+    static Set<String> reportados(Context c) {
+        return conjunto(c, "reportados");
+    }
+
+    static boolean bloqueado(Context c, String numero, boolean esContacto) {
+        return Reglas.bloqueado(numero, codigoPais(c), esContacto, prefs(c).getBoolean("extranjeros", false),
+                conjunto(c, "permitidos"), reportados(c), prefijos(c));
+    }
+
+    static boolean permitido(Context c, String numero) {
+        return conjunto(c, "permitidos").contains(norma(c, numero));
+    }
+
+    static void bloquear(Context c, String numero) {
+        String n = norma(c, numero);
+        Set<String> set = prefijos(c), si = conjunto(c, "permitidos");
+        set.add(n);
+        si.remove(n);
+        guardarPrefijos(c, set);
+        prefs(c).edit().putStringSet("permitidos", si).apply();
+        anotar(c, "Bloqueaste " + n);
+    }
+
+    /** Tu reporte bloquea el número de forma permanente (hasta que tú lo desbloquees). */
+    static void reportar(Context c, String numero, String motivo) {
+        bloquear(c, numero);
+        String n = norma(c, numero);
+        Set<String> r = reportados(c);
+        r.add(n);
+        prefs(c).edit().putStringSet("reportados", r).putString("motivo_" + n, motivo).apply();
+        anotar(c, "Reportaste " + n + " (" + motivo + ")");
+    }
+
+    static void desbloquear(Context c, String numero) {
+        String n = norma(c, numero);
+        Set<String> set = prefijos(c), r = reportados(c), si = conjunto(c, "permitidos");
+        set.remove(n);
+        r.remove(n);
+        si.add(n);
+        guardarPrefijos(c, set);
+        prefs(c).edit().putStringSet("reportados", r).putStringSet("permitidos", si).remove("motivo_" + n).apply();
+        anotar(c, "Desbloqueaste " + n);
+    }
+
     private static final Map<String, String> CODIGOS = Map.of(
         "cl", "+56", "ar", "+54", "pe", "+51", "co", "+57", "mx", "+52",
         "br", "+55", "es", "+34", "fr", "+33", "in", "+91", "us", "+1");

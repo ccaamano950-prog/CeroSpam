@@ -16,15 +16,10 @@ public class Llamadas extends CallScreeningService {
             if (u != null && u.getSchemeSpecificPart() != null) numero = u.getSchemeSpecificPart();
             String pais = Datos.codigoPais(this);
             nombre = Aviso.contacto(this, numero);
-            boolean bloquear = false;
-            if (nombre == null) {   // los contactos nunca se bloquean
-                if (numero.isEmpty()) bloquear = Datos.prefs(this).getBoolean("ocultos", false);
-                else bloquear = Reglas.coincide(numero, pais, Datos.prefijos(this))
-                        || (Datos.prefs(this).getBoolean("extranjeros", false) && Reglas.esExtranjero(numero, pais));
-                sospechoso = !numero.isEmpty() && (Reglas.esExtranjero(numero, pais)
-                        || Datos.prefs(this).getStringSet("sms_spam", java.util.Collections.emptySet())
-                                .contains(Reglas.normalizar(numero, pais)));
-            }
+            boolean bloquear = numero.isEmpty()
+                    ? Datos.prefs(this).getBoolean("ocultos", false)
+                    : Datos.bloqueado(this, numero, nombre != null);
+            sospechoso = nombre == null && !numero.isEmpty() && Reglas.esExtranjero(numero, pais);
             if (bloquear) {
                 r.setDisallowCall(true).setRejectCall(true).setSkipNotification(true);
                 Datos.anotar(this, "Llamada " + (numero.isEmpty() ? "de número oculto" : numero));

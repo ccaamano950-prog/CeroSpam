@@ -38,6 +38,16 @@ public final class Reglas {
         return !n.isEmpty() && !n.startsWith(codigoPais);
     }
 
+    // ===== ¿SE BLOQUEA? Lo que tú decides manda sobre las reglas =====
+    public static boolean bloqueado(String numero, String codigoPais, boolean esContacto, boolean extranjeros,
+            Collection<String> permitidos, Collection<String> reportados, Collection<String> prefijos) {
+        String n = normalizar(numero, codigoPais);
+        if (n.isEmpty() || permitidos.contains(n)) return false;       // desbloqueado por ti
+        if (reportados.contains(n) || prefijos.contains(n)) return true; // reportado o bloqueado por ti
+        if (esContacto) return false;
+        return coincide(n, codigoPais, prefijos) || (extranjeros && esExtranjero(n, codigoPais));
+    }
+
     /** Un remitente guardado en contactos aparece con su nombre, no como número. */
     public static boolean pareceNumero(String remitente) {
         return remitente != null && remitente.replaceAll("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "")

@@ -11,6 +11,11 @@ public class ReglasTest {
         ok(!cl.cerospam.app.Reglas.pareceNumero("Mamá"), "contacto");
         ok(cl.cerospam.app.Reglas.textoSospechoso("Ganaste un premio, entra a www.x.com"), "spam");
         ok(!cl.cerospam.app.Reglas.textoSospechoso("Tu código es 1234. Oferta en www.x.com"), "nunca ocultar códigos");
+        var no = new HashSet<String>();
+        var uno = Set.of("+56912345678");
+        ok(cl.cerospam.app.Reglas.bloqueado("912345678", "+56", true, false, no, uno, p), "mi reporte bloquea siempre");
+        ok(!cl.cerospam.app.Reglas.bloqueado("+56600123456", "+56", false, false, Set.of("+56600123456"), no, p), "desbloqueado manda");
+        ok(!cl.cerospam.app.Reglas.bloqueado("+56912345678", "+56", false, false, no, no, p), "desconocido normal");
         System.out.println("PRUEBAS OK");
     }
 }

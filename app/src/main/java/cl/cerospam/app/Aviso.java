@@ -5,9 +5,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
-import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Handler;
@@ -18,11 +19,12 @@ import android.speech.tts.TextToSpeech;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.io.File;
 import java.util.Locale;
-import java.util.Set;
 
 /** Muestra y dice quién está llamando, encima de la pantalla de llamada. */
 final class Aviso {
@@ -79,34 +81,61 @@ final class Aviso {
         }
     }
 
+    // ===== TARJETA DE LLAMADA: tu foto de portada, quién llama y botones =====
     private static void dibujar(Context c, String numero, String nombre, String titulo, boolean sospechoso) {
-        float d = c.getResources().getDisplayMetrics().density;
-        LinearLayout caja = new LinearLayout(c);
-        caja.setOrientation(LinearLayout.VERTICAL);
-        caja.setPadding((int) (20 * d), (int) (16 * d), (int) (20 * d), (int) (16 * d));
-        GradientDrawable fondo = new GradientDrawable();
-        fondo.setColor(Color.parseColor(sospechoso ? "#B3261E" : "#0B6B45"));
-        fondo.setCornerRadius(20 * d);
-        caja.setBackground(fondo);
-        linea(c, caja, "CeroSpam · llamada entrante", 13, Color.LTGRAY);
-        linea(c, caja, titulo, 28, Color.WHITE);
-        linea(c, caja, numero, 16, Color.LTGRAY);
+        Estilo e = new Estilo(c);
+        LinearLayout tarjeta = e.columna();
+        tarjeta.setBackground(e.redondo(Color.WHITE, 28));
+        tarjeta.setClipToOutline(true);
+
+        LinearLayout arriba = e.columna();
+        arriba.setGravity(Gravity.CENTER_HORIZONTAL);
+        arriba.setPadding(e.dp(20), e.dp(16), e.dp(20), e.dp(18));
+        int c1 = sospechoso ? Estilo.ROJO : Estilo.VERDE, c2 = sospechoso ? 0xFF6E1414 : Estilo.NOCHE;
+        File foto = new File(c.getFilesDir(), "portada.jpg");
+        Bitmap portada = foto.exists() ? BitmapFactory.decodeFile(foto.getPath()) : null;
+        FrameLayout cabeza = new FrameLayout(c);
+        if (portada != null) {
+            ImageView fondo = new ImageView(c);
+            fondo.setImageBitmap(portada);
+            fondo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            cabeza.addView(fondo, new FrameLayout.LayoutParams(-1, -1));
+            arriba.setBackground(e.degradado(c1 & 0x55FFFFFF, c2 & 0xEEFFFFFF, 0));   // velo para leer el nombre
+        } else arriba.setBackground(e.degradado(c1, c2, 0));
+
+        arriba.addView(e.texto("CeroSpam · llamada entrante", 13, 0xDDFFFFFF, false));
+        arriba.addView(e.avatar(nombre, sospechoso, 76), e.caja(76, 76, 10));
+        TextView t = e.texto(titulo, 28, Color.WHITE, true);
+        t.setGravity(Gravity.CENTER);
+        arriba.addView(t);
+        if (!numero.isEmpty()) arriba.addView(e.texto(numero, 16, 0xDDFFFFFF, false));
+        cabeza.addView(arriba, new FrameLayout.LayoutParams(-1, -2));
+        tarjeta.addView(cabeza, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout fila = new LinearLayout(c);
+        fila.setPadding(e.dp(8), e.dp(12), e.dp(8), e.dp(12));
         if (nombre == null && !numero.isEmpty()) {
-            boton(c, caja, "Bloquear número", () -> {
-                Set<String> set = Datos.prefijos(c);
-                set.add(Reglas.normalizar(numero, Datos.codigoPais(c)));
-                Datos.guardarPrefijos(c, set);
-                Datos.anotar(c, "Bloqueaste " + numero);
+            fila.addView(e.accion(R.drawable.ic_bloqueo, "Bloquear", Estilo.ROJO, () -> {
+                Datos.bloquear(c, numero);
                 quitarAhora(c);
-            });
-            boton(c, caja, "Guardar contacto", () -> {
+            }), e.parte());
+            fila.addView(e.accion(R.drawable.ic_reportar, "Reportar", 0xFFC76A00, () -> {
+                Datos.reportar(c, numero, "Spam");
+                quitarAhora(c);
+            }), e.parte());
+            fila.addView(e.accion(R.drawable.ic_guardar, "Guardar", Estilo.VERDE, () -> {
                 c.startActivity(new Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI)
                         .putExtra(ContactsContract.Intents.Insert.PHONE, numero)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 quitarAhora(c);
-            });
+            }), e.parte());
         }
-        boton(c, caja, "Cerrar aviso", () -> quitarAhora(c));
+        fila.addView(e.accion(R.drawable.ic_listo, "Cerrar", Estilo.GRIS, () -> quitarAhora(c)), e.parte());
+        tarjeta.addView(fila, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout marco = e.columna();
+        marco.setPadding(e.dp(12), 0, e.dp(12), 0);
+        marco.addView(tarjeta, new LinearLayout.LayoutParams(-1, -2));
 
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
@@ -114,25 +143,8 @@ final class Aviso {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED,
                 PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.TOP;
-        p.y = (int) (60 * d);
-        c.getSystemService(WindowManager.class).addView(caja, p);
-        vista = caja;
-    }
-
-    private static void linea(Context c, LinearLayout caja, String t, int tam, int color) {
-        TextView v = new TextView(c);
-        v.setText(t);
-        v.setTextSize(tam);
-        v.setTextColor(color);
-        v.setGravity(Gravity.CENTER);
-        caja.addView(v);
-    }
-
-    private static void boton(Context c, LinearLayout caja, String t, Runnable alTocar) {
-        Button b = new Button(c);
-        b.setText(t);
-        b.setAllCaps(false);
-        b.setOnClickListener(v -> alTocar.run());
-        caja.addView(b);
+        p.y = e.dp(40);
+        c.getSystemService(WindowManager.class).addView(marco, p);
+        vista = marco;
     }
 }
