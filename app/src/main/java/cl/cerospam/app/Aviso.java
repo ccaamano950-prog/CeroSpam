@@ -79,8 +79,14 @@ final class Aviso {
             voz.stop();
             return;
         }
-        if (!voz.isSpeaking()) voz.speak(frase, TextToSpeech.QUEUE_FLUSH, null, "quien");
-        HILO.postDelayed(() -> repetir(c, frase), 2500);
+        if (!voz.isSpeaking()) {
+            // Tres veces seguidas, con una pausa; al terminar vuelve a empezar si sigue sonando
+            for (int i = 0; i < 3; i++) {
+                voz.speak(frase, TextToSpeech.QUEUE_ADD, null, "quien" + i);
+                voz.playSilentUtterance(900, TextToSpeech.QUEUE_ADD, "pausa" + i);
+            }
+        }
+        HILO.postDelayed(() -> repetir(c, frase), 1000);
     }
 
     private static void quitarAhora(Context c) {
