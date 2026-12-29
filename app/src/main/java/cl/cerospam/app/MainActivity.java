@@ -60,6 +60,10 @@ public class MainActivity extends Activity {
         pantalla.setFitsSystemWindows(true);
         pantalla.setBackgroundColor(FONDO);
         setContentView(pantalla);
+        if (Nube.correo(this) == null && !Datos.prefs(this).getBoolean("bienvenida", false)) {
+            pestana = 3;
+            Datos.prefs(this).edit().putBoolean("bienvenida", true).apply();
+        }
         recibir(getIntent());
     }
 
@@ -228,6 +232,9 @@ public class MainActivity extends Activity {
 
         if (Familia.compartoCon(this) != null) activar("Compartes tus llamadas recibidas con " + Familia.compartoCon(this),
                 () -> { pestana = 4; dibujar(); });
+
+        if (Nube.correo(this) == null) activar("Activar mi cuenta con correo y contraseña",
+                () -> { pestana = 3; dibujar(); });
 
         LinearLayout chips = new LinearLayout(this);
         String[] nombres = {"Todos", "Perdidas", "Spam"};
@@ -488,6 +495,7 @@ public class MainActivity extends Activity {
 
     // ===== AJUSTES: foto de portada, tu número y opciones =====
     private void ajustes() {
+        cuenta();
         LinearLayout perfil = tarjeta();
         File foto = new File(getFilesDir(), "portada.jpg");
         ImageView portada = new ImageView(this);
@@ -531,7 +539,6 @@ public class MainActivity extends Activity {
         respaldo.addView(boton("Recuperar contactos", () -> startActivityForResult(
                 new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 6)), margen());
         contenido.addView(respaldo, margen());
-        cuenta();
         planes();
     }
 
@@ -559,7 +566,7 @@ public class MainActivity extends Activity {
     private void cuenta() {
         LinearLayout t = tarjeta();
         t.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
-        t.addView(e.texto("Mi cuenta CeroSpam", 17, TEXTO, true));
+        t.addView(e.texto(Nube.correo(this) == null ? "Activa tu cuenta" : "Mi cuenta CeroSpam", 17, TEXTO, true));
         String conectado = Nube.correo(this);
         if (conectado == null) {
             t.addView(e.texto("Con tu número y correo puedes recuperar tus contactos en otro teléfono.", 13, GRIS, false));
