@@ -1,9 +1,11 @@
 <resources>
     <style name="Tema" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#FFFFFF</item>
-        <item name="android:colorAccent">#0B8F5A</item>
-        <item name="android:statusBarColor">#FFFFFF</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">#2185B8</item>
+        <item name="android:statusBarColor">#14385C</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <!-- Android 15: mantiene la barra de estado azul -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
         <item name="android:navigationBarColor">#FFFFFF</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
