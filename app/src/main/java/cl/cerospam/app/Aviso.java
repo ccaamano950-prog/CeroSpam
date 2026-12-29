@@ -167,7 +167,7 @@ final class Aviso {
         fila.setPadding(e.dp(8), e.dp(12), e.dp(8), e.dp(12));
         if (nombre == null && !numero.isEmpty()) {
             fila.addView(e.accion(R.drawable.ic_bloqueo, "Bloquear", Estilo.ROJO, () -> {
-                Datos.bloquear(c, numero);
+                Datos.bloquearSoloAqui(c, numero);
                 quitarAhora(c);
             }), e.parte());
             fila.addView(e.accion(R.drawable.ic_reportar, "Reportar", 0xFFC76A00, () -> {

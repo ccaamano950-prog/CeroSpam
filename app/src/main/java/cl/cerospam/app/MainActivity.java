@@ -442,10 +442,15 @@ public class MainActivity extends Activity {
         acciones.addView(e.accion(bloqueado ? R.drawable.ic_listo : R.drawable.ic_bloqueo,
                 bloqueado ? "Desbloquear" : "Bloquear", bloqueado ? VERDE : ROJO, () -> {
                     if (bloqueado) Datos.desbloquear(this, numero);
-                    else Datos.bloquear(this, numero);
+                    else { preguntarBloqueo(numero); return; }
                     dibujar();
                 }), e.parte());
         col.addView(acciones);
+        if (bloqueado || motivo != null) {
+            LinearLayout.LayoutParams q = margen();
+            q.setMargins(e.dp(16), e.dp(12), e.dp(16), 0);
+            col.addView(boton("No es spam: agregar nombre", () -> noEsSpam(numero)), q);
+        }
 
         LinearLayout datos = tarjeta();
         datos.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
@@ -457,14 +462,52 @@ public class MainActivity extends Activity {
         pantalla.addView(s, new LinearLayout.LayoutParams(-1, -1));
     }
 
-    private void reportar(String numero) {
-        String[] motivos = {"Spam", "Estafa", "Cobranza", "Publicidad o ventas"};
-        new AlertDialog.Builder(this).setTitle("¿Por qué lo reportas?")
-                .setItems(motivos, (d, i) -> {
-                    Datos.reportar(this, numero, motivos[i]);
-                    aviso("Reportado y bloqueado");
+    /** Persona conocida: se bloquea solo para mí. Spam: además avisa a todos. */
+    private void preguntarBloqueo(String numero) {
+        String[] opciones = {"Es una persona (solo para mí)", "Es spam (avisar a todos)"};
+        new AlertDialog.Builder(this).setTitle("¿A quién bloqueas?")
+                .setItems(opciones, (d, i) -> {
+                    if (i == 1) { reportar(numero); return; }
+                    Datos.bloquearSoloAqui(this, numero);
+                    aviso("Bloqueaste a una persona. Solo para ti");
                     dibujar();
-                }).show();
+                })
+                .setNegativeButton("Cancelar", null).show();
+    }
+
+    private void reportar(String numero) {
+        String[] motivos = {"Cobranza", "Estafa", "Publicidad o ventas", "Otro spam"};
+        new AlertDialog.Builder(this).setTitle("¿Qué tipo de spam es?")
+                .setItems(motivos, (d, i) -> {
+                    if (i == 0) pedirEmpresa(numero);
+                    else reportado(numero, motivos[i]);
+                })
+                .setNegativeButton("Cancelar", null).show();
+    }
+
+    private void pedirEmpresa(String numero) {
+        LinearLayout f = e.columna();
+        f.setPadding(e.dp(20), e.dp(8), e.dp(20), 0);
+        EditText nombre = campo(f, "Ej: Autofin (opcional)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        new AlertDialog.Builder(this).setTitle("¿Quién está cobrando?").setView(f)
+                .setPositiveButton("Reportar", (d, w) -> {
+                    String n = nombre.getText().toString().trim();
+                    reportado(numero, n.isEmpty() ? "Cobranza" : "Cobranza · " + n);
+                })
+                .setNegativeButton("Cancelar", null).show();
+    }
+
+    private void reportado(String numero, String motivo) {
+        Datos.reportar(this, numero, motivo);
+        aviso("Bloqueaste spam: " + motivo);
+        dibujar();
+    }
+
+    /** Lo desbloquea, retira mi reporte y abre la ficha de contacto para ponerle nombre. */
+    private void noEsSpam(String numero) {
+        Datos.desbloquear(this, numero);
+        abrir(new Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI)
+                .putExtra(ContactsContract.Intents.Insert.PHONE, numero));
     }
 
     // ===== MENSAJES: escribir, revisar y reportar (sin leer tus SMS) =====
@@ -508,8 +551,8 @@ public class MainActivity extends Activity {
         agregar.addView(boton("Bloquear prefijo o número", () -> {
             String p = nuevo.getText().toString().replaceAll("[^0-9+]", "");
             if (!p.matches("\\+[0-9]{4,15}")) { aviso("Escríbelo con + y el código del país"); return; }
-            Datos.bloquear(this, p);
-            dibujar();
+            if (p.length() >= 10) preguntarBloqueo(p);   // número completo
+            else { Datos.bloquearSoloAqui(this, p); dibujar(); }   // prefijo: solo para mí
         }), margen());
         contenido.addView(agregar, margen());
 
@@ -608,11 +651,13 @@ public class MainActivity extends Activity {
     private void planes() {
         titulo("Planes y precios");
         plan("Bloqueo y aviso de llamadas", "Gratis", "Bloquear, reportar y saber quién llama.");
-        plan("Recuperar contactos", "$2.990", "Por cada recuperación desde la nube.");
-        plan("Grupo familiar · hasta 5", "$1.990 al mes", "O $19.900 al año.");
-        plan("Grupo familiar · 6 a 10", "$3.990 al mes", "O $39.900 al año.");
+        plan("Recuperar contactos", "$490 al mes", "O US$0,50. Precio de lanzamiento.");
+        plan("Grupo familiar · 1 a 5", "$990 al mes", "Precio de lanzamiento.");
+        plan("Grupo familiar · 6 a 10", "$1.490 al mes", "Precio de lanzamiento.");
+        plan("Paga por adelantado", "12 a 24 meses", "Al precio de lanzamiento.");
         plan("Formas de pago", "Mercado Pago", "Tarjeta de crédito o débito. Próximamente.");
-        contenido.addView(e.texto("Precios en pesos chilenos. Por ahora no se cobra nada.", 13, GRIS, false));
+        contenido.addView(e.texto("Oferta por 6 meses desde el lanzamiento (puede extenderse a 12); después vuelve "
+                + "al precio normal. Pesos chilenos. Por ahora no se cobra nada.", 13, GRIS, false));
     }
 
     private void plan(String nombre, String precio, String detalle) {

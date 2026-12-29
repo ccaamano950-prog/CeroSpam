@@ -8,6 +8,11 @@ service cloud.firestore {
       return verificado() && request.auth.uid == uid;
     }
 
+    // Nadie se registra como banco u organismo
+    function nombrePermitido(n) {
+      return !n.lower().matches('.*(banco|bank|santander|scotiabank|falabella|bbva|mastercard|mercado ?pago|carabineros|polic[ií]a|tesorer[ií]a|registro ?civil|fonasa|isapre|municipalidad|ministerio|gobierno|servipag|correos ?chile|chileatiende|movistar|soporte|seguridad).*');
+    }
+
     // Contactos: cada persona ve solo los suyos
     match /usuarios/{uid}/{documento=**} {
       allow read, write: if yo(uid);
@@ -18,11 +23,11 @@ service cloud.firestore {
       allow get: if request.auth != null;
       allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['nombre', 'uid'])
-        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 40;
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 40 && nombrePermitido(request.resource.data.nombre);
       allow update: if request.auth != null && resource.data.uid == request.auth.uid
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['nombre', 'uid'])
-        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 40;
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 40 && nombrePermitido(request.resource.data.nombre);
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 

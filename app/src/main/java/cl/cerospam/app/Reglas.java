@@ -65,4 +65,29 @@ public final class Reglas {
         String t = texto.toLowerCase(Locale.ROOT);
         return !CLAVE.matcher(t).find() && GANCHO.matcher(t).find() && ENLACE.matcher(t).find();
     }
+
+    // Nombres que nadie puede usar al registrarse (para que no se hagan pasar por bancos u organismos)
+    private static final String[] PALABRAS = {"bank", "bci", "bice", "itau", "sbi", "hdfc", "sii", "pdi", "afp",
+            "wom", "claro", "entel", "visa", "ripley", "security"};
+    private static final String[] TROZOS = {"banco", "santander", "scotiabank", "falabella", "bbva", "mastercard",
+            "carabineros", "policia", "tesoreria", "fonasa", "isapre", "municipalidad", "ministerio", "gobierno",
+            "servipag", "chileatiende", "movistar", "soporte", "seguridad"};
+    private static final String[] JUNTOS = {"bankofamerica", "mercadopago", "registrocivil", "correoschile", "bancoestado"};
+
+    public static boolean nombreProhibido(String nombre) {
+        String n = java.text.Normalizer.normalize(nombre.toLowerCase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").replace('0', 'o').replace('1', 'i').replace('3', 'e')
+                .replace('4', 'a').replace('5', 's').replace('@', 'a').replace('$', 's');
+        String[] palabras = n.split("[^a-z0-9]+");
+        String junto = String.join("", palabras);
+        for (String t : JUNTOS) if (junto.contains(t)) return true;
+        boolean separado = true;   // "B a n c o"
+        for (String p : palabras) if (p.length() > 1) separado = false;
+        for (String p : palabras) {
+            for (String t : PALABRAS) if (p.equals(t)) return true;
+            for (String t : TROZOS) if (p.contains(t)) return true;
+        }
+        if (separado) for (String t : TROZOS) if (junto.contains(t)) return true;
+        return false;
+    }
 }
