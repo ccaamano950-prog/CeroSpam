@@ -672,7 +672,7 @@ public class MainActivity extends Activity {
                 .setPositiveButton("Activar", (d, w) -> {
                     String c = codigo.getText().toString().trim().toUpperCase().replaceAll("[^A-Z0-9-]", "");
                     if (c.length() < 6) { aviso("Ese código no es válido"); return; }
-                    enLaNube(() -> Regalo.activar(this, c), "¡Código activado! Sin anuncios por 3 meses");
+                    enLaNube(() -> Regalo.activar(this, c), "¡Código activado! Premium desbloqueado");
                 })
                 .setNegativeButton("Cancelar", null).show();
     }

@@ -22,6 +22,11 @@ final class Regalo {
         String url = Nube.RAIZ + "codigos/" + codigo;
         JSONObject f = Nube.leerDocumento(url, yo.token);
         if (f == null) throw new IOException("Ese código no existe");
+        // Código maestro: solo existe en la base de datos (nunca en la app), se reutiliza y no vence
+        if ("true".equals(texto(f, "maestro", "booleanValue"))) {
+            Datos.prefs(c).edit().putLong("premium_hasta", Long.MAX_VALUE).apply();
+            return;
+        }
         String usadoPor = texto(f, "usadoPor", "stringValue");
         Instant desde = Instant.now();
         try {
