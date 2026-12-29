@@ -447,8 +447,8 @@ public class MainActivity extends Activity {
     private void bloqueados() {
         LinearLayout agregar = tarjeta();
         agregar.setPadding(e.dp(16), e.dp(10), e.dp(16), e.dp(10));
-        EditText nuevo = campo(agregar, "Ej: +56 9 1234 5678", InputType.TYPE_CLASS_PHONE);
-        agregar.addView(boton("Bloquear un número", () -> {
+        EditText nuevo = campo(agregar, "Ej: +56 600", InputType.TYPE_CLASS_PHONE);
+        agregar.addView(boton("Bloquear prefijo o número", () -> {
             String p = nuevo.getText().toString().replaceAll("[^0-9+]", "");
             if (!p.matches("\\+[0-9]{4,15}")) { aviso("Escríbelo con + y el código del país"); return; }
             Datos.bloquear(this, p);
