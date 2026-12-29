@@ -58,7 +58,7 @@ public class Telefono extends BroadcastReceiver {
             String numero = r.getString(0);
             if (numero == null || numero.isEmpty() || Aviso.contacto(c, numero) != null) return;
             if (Datos.permitido(c, numero)) return;   // si lo desbloqueaste, no se vuelve a bloquear
-            Datos.bloquear(c, numero);
+            Datos.bloquearSoloAqui(c, numero);
             Datos.anotar(c, "Anti-bot: bloqueado " + numero);
         }
     }

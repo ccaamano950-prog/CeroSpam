@@ -48,6 +48,7 @@ final class Datos {
     }
 
     static boolean bloqueado(Context c, String numero, boolean esContacto) {
+        if (!esContacto && !permitido(c, numero) && Comunidad.numeros(c).contains(norma(c, numero))) return true;
         return Reglas.bloqueado(numero, codigoPais(c), esContacto, prefs(c).getBoolean("extranjeros", false),
                 conjunto(c, "permitidos"), reportados(c), prefijos(c));
     }
@@ -57,6 +58,12 @@ final class Datos {
     }
 
     static void bloquear(Context c, String numero) {
+        bloquearSoloAqui(c, numero);
+        Comunidad.anotar(c, norma(c, numero));
+        Comunidad.enSegundoPlano(c);
+    }
+
+    static void bloquearSoloAqui(Context c, String numero) {
         String n = norma(c, numero);
         Set<String> set = prefijos(c), si = conjunto(c, "permitidos");
         set.add(n);
@@ -85,6 +92,9 @@ final class Datos {
         guardarPrefijos(c, set);
         prefs(c).edit().putStringSet("reportados", r).putStringSet("permitidos", si).remove("motivo_" + n).apply();
         anotar(c, "Desbloqueaste " + n);
+        new Thread(() -> {
+            try { Comunidad.retirar(c.getApplicationContext(), n); } catch (Exception x) { /* sin conexión */ }
+        }).start();
     }
 
     private static final Map<String, String> CODIGOS = Map.of(

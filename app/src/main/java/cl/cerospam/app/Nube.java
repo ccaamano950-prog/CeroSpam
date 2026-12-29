@@ -167,6 +167,14 @@ final class Nube {
                 new JSONObject().put("fields", campos).toString().getBytes(StandardCharsets.UTF_8)));
     }
 
+    static org.json.JSONArray consultar(String token, JSONObject consulta) throws IOException {
+        Respuesta r = pedir("POST", RAIZ.substring(0, RAIZ.length() - 1) + ":runQuery", token, "application/json",
+                consulta.toString().getBytes(StandardCharsets.UTF_8));
+        revisar(r);
+        try { return new org.json.JSONArray(r.texto); }
+        catch (JSONException x) { throw new IOException("Respuesta no válida"); }
+    }
+
     static JSONObject listar(String url, String token) throws IOException {
         Respuesta r = pedir("GET", url, token, null, null);
         revisar(r);

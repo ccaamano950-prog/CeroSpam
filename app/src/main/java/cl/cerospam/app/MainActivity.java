@@ -31,6 +31,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
@@ -83,6 +84,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         dibujar();
+        Comunidad.enSegundoPlano(this);
         if (Familia.compartoCon(this) != null) {
             Familia.mostrarAviso(this);
             new Thread(() -> {
@@ -454,11 +456,19 @@ public class MainActivity extends Activity {
                     R.drawable.ic_listo, () -> desbloquear(n), () -> verFicha(n, Aviso.contacto(this, n))));
             contenido.addView(t, margen());
         }
-        titulo("Prefijos y números bloqueados");
-        LinearLayout t = tarjeta();
-        for (String p : Datos.prefijos(this)) if (!mios.contains(p)) t.addView(fila(null, true, p,
-                "Toca ✓ para desbloquear", GRIS, R.drawable.ic_listo, () -> desbloquear(p), null));
-        contenido.addView(t, margen());
+        // La lista de fábrica y la lista común no se muestran: solo lo que bloqueaste tú
+        Set<String> propios = Datos.prefijos(this);
+        propios.removeAll(Arrays.asList(Reglas.DE_FABRICA));
+        propios.removeAll(mios);
+        if (!propios.isEmpty()) {
+            titulo("Bloqueados por ti");
+            LinearLayout t = tarjeta();
+            for (String p : propios) t.addView(fila(null, true, p, "Toca ✓ para desbloquear", GRIS,
+                    R.drawable.ic_listo, () -> desbloquear(p), null));
+            contenido.addView(t, margen());
+        }
+        contenido.addView(e.texto("✓ La protección automática está activa. Con tu cuenta, los números que 3 personas "
+                + "bloquean o reportan quedan bloqueados para todos.", 14, GRIS, false), margen());
 
         String h = Datos.prefs(this).getString("historial", "");
         if (!h.isEmpty()) {

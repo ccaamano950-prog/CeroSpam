@@ -32,6 +32,20 @@ service cloud.firestore {
       }
     }
 
+    // Lista común: cada persona solo puede sumar o retirar su propio reporte
+    match /reportes/{numero} {
+      allow read: if verificado();
+      allow create: if verificado()
+        && request.resource.data.quienes == [request.auth.uid]
+        && request.resource.data.total == 1;
+      allow update: if verificado()
+        && request.resource.data.keys().hasOnly(['quienes', 'total'])
+        && request.resource.data.total == request.resource.data.quienes.size()
+        && request.resource.data.quienes.toSet().size() == request.resource.data.total
+        && request.resource.data.quienes.toSet().difference(resource.data.quienes.toSet())
+             .union(resource.data.quienes.toSet().difference(request.resource.data.quienes.toSet())) == [request.auth.uid].toSet();
+    }
+
     match /invitaciones/{codigo} {
       allow get: if verificado();
       allow create: if verificado() && request.resource.data.grupo == request.auth.uid;
