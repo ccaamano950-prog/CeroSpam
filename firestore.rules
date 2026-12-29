@@ -13,16 +13,6 @@ service cloud.firestore {
       allow read, write: if yo(uid);
     }
 
-    // Empresas: se registran como pendientes; solo se aprueban desde la consola
-    match /empresas/{uid} {
-      allow get: if yo(uid);
-      allow create: if yo(uid) && request.resource.data.estado == 'pendiente'
-        && request.resource.data.correo == request.auth.token.email;
-      allow update: if yo(uid) && resource.data.estado == 'pendiente'
-        && request.resource.data.estado == 'pendiente'
-        && request.resource.data.correo == request.auth.token.email;
-    }
-
     // Grupo familiar: su identificador es el del administrador
     match /grupos/{grupo} {
       allow read, write: if yo(grupo);
