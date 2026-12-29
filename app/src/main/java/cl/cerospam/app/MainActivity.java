@@ -22,6 +22,7 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -91,6 +92,7 @@ public class MainActivity extends Activity {
         if (resultado == RESULT_OK && datos != null && datos.getData() != null) {
             if (codigo == 5) respaldar(datos.getData());
             if (codigo == 6) restaurar(datos.getData());
+            if (codigo == 7) bajarRespaldo(datos.getData());
         }
         if (codigo != 4 || resultado != RESULT_OK || datos == null || datos.getData() == null) return;
         try (FileOutputStream salida = new FileOutputStream(new File(getFilesDir(), "portada.jpg"))) {
@@ -502,6 +504,90 @@ public class MainActivity extends Activity {
         respaldo.addView(boton("Recuperar contactos", () -> startActivityForResult(
                 new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 6)), margen());
         contenido.addView(respaldo, margen());
+        cuenta();
+    }
+
+    // ===== MI CUENTA: respaldo en la nube =====
+    private void cuenta() {
+        LinearLayout t = tarjeta();
+        t.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
+        t.addView(e.texto("Mi cuenta CeroSpam", 17, TEXTO, true));
+        String conectado = Nube.correo(this);
+        if (conectado == null) {
+            t.addView(e.texto("Con tu número y correo puedes recuperar tus contactos en otro teléfono.", 13, GRIS, false));
+            EditText numero = campo(t, "Tu número, ej: +56 9 1234 5678", InputType.TYPE_CLASS_PHONE);
+            numero.setText(Datos.prefs(this).getString("numero", ""));
+            EditText correo = campo(t, "Correo", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+            EditText clave = campo(t, "Contraseña (mínimo 8)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            t.addView(boton("Entrar", () -> {
+                String c = correo.getText().toString().trim(), k = clave.getText().toString();
+                enLaNube(() -> Nube.entrar(this, c, k), "Sesión iniciada");
+            }), margen());
+            t.addView(boton("Crear cuenta", () -> {
+                String c = correo.getText().toString().trim(), k = clave.getText().toString();
+                String n = numero.getText().toString().replaceAll("[^0-9+]", "");
+                if (!n.matches("\\+?[0-9]{8,15}") || !c.contains("@") || k.length() < 8) {
+                    aviso("Completa tu número, un correo y una contraseña de 8 o más");
+                    return;
+                }
+                Datos.prefs(this).edit().putString("numero", n).apply();
+                enLaNube(() -> Nube.crear(c, k, n), "Revisa tu correo, abre el enlace y después toca Entrar");
+            }), margen());
+            t.addView(boton("Olvidé mi contraseña", () -> {
+                String c = correo.getText().toString().trim();
+                if (!c.contains("@")) { aviso("Escribe tu correo"); return; }
+                enLaNube(() -> Nube.olvide(c), "Si la cuenta existe, te llegará un enlace");
+            }), margen());
+        } else {
+            t.addView(e.texto(conectado, 14, GRIS, false));
+            t.addView(boton("Guardar contactos en la nube", () -> new AlertDialog.Builder(this)
+                    .setTitle("¿Reemplazar tu respaldo?")
+                    .setMessage("Se guardarán los contactos de este teléfono. Si es un teléfono nuevo, recupera primero.")
+                    .setPositiveButton("Guardar", (d, i) -> subirRespaldo())
+                    .setNegativeButton("Cancelar", null).show()), margen());
+            t.addView(boton("Recuperar de la nube", () -> startActivityForResult(
+                    new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("text/x-vcard").putExtra(Intent.EXTRA_TITLE, "contactos-recuperados.vcf"), 7)), margen());
+            t.addView(boton("Cerrar sesión", () -> { Nube.salir(this); dibujar(); }), margen());
+        }
+        contenido.addView(t, margen());
+    }
+
+    private interface Tarea { void hacer() throws IOException; }
+
+    /** Internet nunca en el hilo principal. */
+    private void enLaNube(Tarea tarea, String listo) {
+        aviso("Un momento…");
+        new Thread(() -> {
+            String mensaje;
+            try { tarea.hacer(); mensaje = listo; }
+            catch (IOException x) { mensaje = x.getMessage() != null ? x.getMessage() : "Sin conexión"; }
+            catch (RuntimeException x) { mensaje = "No se pudo completar"; }
+            String m = mensaje;
+            runOnUiThread(() -> { aviso(m); dibujar(); });
+        }).start();
+    }
+
+    private void subirRespaldo() {
+        if (!tiene(Manifest.permission.READ_CONTACTS)) {
+            requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 3);
+            return;
+        }
+        enLaNube(() -> {
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            int[] n = copiarContactos(o);
+            if (n[0] == 0) throw new IOException("No hay contactos para guardar");
+            if (n[1] > 0) throw new IOException("No se guardó: fallaron " + n[1] + " contactos");
+            Nube.subir(this, o.toByteArray());
+        }, "Contactos guardados en la nube");
+    }
+
+    private void bajarRespaldo(Uri destino) {
+        enLaNube(() -> {
+            byte[] datos = Nube.bajar(this);
+            try (OutputStream o = getContentResolver().openOutputStream(destino, "wt")) { o.write(datos); }
+            runOnUiThread(() -> restaurar(destino));
+        }, "Respaldo descargado. Confirma la importación en Contactos.");
     }
 
     // ===== RESPALDO DE CONTACTOS: un archivo .vcf que tú eliges dónde guardar =====
@@ -515,25 +601,31 @@ public class MainActivity extends Activity {
     }
 
     private void respaldar(Uri destino) {
-        int guardados = 0, fallidos = 0;
-        try (OutputStream salida = getContentResolver().openOutputStream(destino, "wt");
-             Cursor c = getContentResolver().query(ContactsContract.Contacts.CONTENT_URI,
-                     new String[]{ContactsContract.Contacts.LOOKUP_KEY}, null, null, null)) {
+        try (OutputStream salida = getContentResolver().openOutputStream(destino, "wt")) {
+            int[] n = copiarContactos(salida);
+            aviso("Respaldo guardado: " + n[0] + " contactos" + (n[1] > 0 ? ". No se pudieron copiar " + n[1] : ""));
+        } catch (IOException | RuntimeException x) {
+            aviso("No se pudo guardar el respaldo");
+        }
+    }
+
+    /** Escribe todos los contactos en formato .vcf. Devuelve {copiados, fallidos}. */
+    private int[] copiarContactos(OutputStream salida) throws IOException {
+        int[] n = {0, 0};
+        try (Cursor c = getContentResolver().query(ContactsContract.Contacts.CONTENT_URI,
+                new String[]{ContactsContract.Contacts.LOOKUP_KEY}, null, null, null)) {
             while (c != null && c.moveToNext()) {
                 Uri uno = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_VCARD_URI, c.getString(0));
                 try (InputStream entrada = getContentResolver().openInputStream(uno)) {
                     byte[] tramo = new byte[8192];
-                    for (int n; (n = entrada.read(tramo)) > 0; ) salida.write(tramo, 0, n);
-                    guardados++;
+                    for (int leido; (leido = entrada.read(tramo)) > 0; ) salida.write(tramo, 0, leido);
+                    n[0]++;
                 } catch (IOException | RuntimeException x) {
-                    fallidos++;
+                    n[1]++;
                 }
             }
-            aviso("Respaldo guardado: " + guardados + " contactos"
-                    + (fallidos > 0 ? ". No se pudieron copiar " + fallidos : ""));
-        } catch (IOException | RuntimeException x) {
-            aviso("No se pudo guardar el respaldo");
         }
+        return n;
     }
 
     /** La app de contactos del teléfono importa el archivo. */

@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/** Todo se guarda dentro del teléfono: no hay base de datos ni Internet. */
+/** Ajustes y bloqueos se guardan dentro del teléfono. */
 final class Datos {
     private Datos() {}
 
