@@ -821,10 +821,10 @@ public class MainActivity extends Activity {
         String[] codigo = new String[1];
         enLaNube(() -> {
             codigo[0] = Familia.invitar(this, grupo, numero);
-            runOnUiThread(() -> abrir(new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", numero, null))
-                    .putExtra("sms_body", "Te invito al grupo " + grupo + " de CeroSpam. Si aceptas, veré las llamadas "
-                            + "que recibes. Tu código: " + codigo[0] + " (dura 30 minutos).")));
-        }, "Envía el mensaje para que reciba su código");
+            runOnUiThread(() -> correo("", "Invitación al grupo " + grupo + " de CeroSpam",
+                    "Te invito al grupo " + grupo + " de CeroSpam. Si aceptas, veré las llamadas que recibes. "
+                            + "Tu número: " + numero + ". Tu código: " + codigo[0] + " (dura 30 minutos)."));
+        }, "Escribe el correo del integrante y envía el código");
     }
 
     private void unirme(String nombre, String numero, String codigo) {
@@ -866,7 +866,15 @@ public class MainActivity extends Activity {
         } catch (JSONException x) { t.append("No se pudo leer"); }
         new AlertDialog.Builder(this).setTitle("Llamadas de " + m.nombre)
                 .setMessage(t.length() == 0 ? "Todavía no hay llamadas." : t.toString())
-                .setPositiveButton("Cerrar", null).show();
+                .setPositiveButton("Cerrar", null)
+                .setNeutralButton("Enviar a mi correo", (d, w) -> correo(Nube.correo(this),
+                        "Reporte CeroSpam: llamadas de " + m.nombre, t.toString())).show();
+    }
+
+    // Abre la app de correo con el mensaje listo; la persona toca Enviar
+    private void correo(String para, String asunto, String texto) {
+        abrir(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(para == null ? "" : para, "@")
+                + "?subject=" + Uri.encode(asunto) + "&body=" + Uri.encode(texto))));
     }
 
     private void confirmar(String pregunta, Runnable si) {
