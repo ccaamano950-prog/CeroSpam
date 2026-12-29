@@ -550,6 +550,9 @@ public class MainActivity extends Activity {
         plan("Recuperar contactos", "$2.990", "Por cada recuperación desde la nube.");
         plan("Grupo familiar · hasta 5", "$1.990 al mes", "O $19.900 al año.");
         plan("Grupo familiar · 6 a 10", "$3.990 al mes", "O $39.900 al año.");
+        plan("Empresa · hasta 20 números", "$5.000 al mes", "Próximamente.");
+        plan("Empresa · 21 a 70 números", "$10.000 al mes", "Próximamente.");
+        plan("Empresa · 100 a 500 números", "$20.000 al mes", "Próximamente.");
         plan("Formas de pago", "Mercado Pago", "Tarjeta de crédito o débito. Próximamente.");
         contenido.addView(e.texto("Precios en pesos chilenos. Por ahora no se cobra nada.", 13, GRIS, false));
     }
