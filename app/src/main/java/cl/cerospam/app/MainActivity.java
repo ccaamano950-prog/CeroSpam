@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         dibujar();
+        revisarMiNumero();
         Comunidad.enSegundoPlano(this);
         if (Familia.compartoCon(this) != null) {
             Familia.mostrarAviso(this);
@@ -626,7 +627,11 @@ public class MainActivity extends Activity {
             catch (IOException x) { mensaje = x.getMessage() != null ? x.getMessage() : "Sin conexión"; }
             catch (RuntimeException x) { mensaje = "No se pudo completar"; }
             String m = mensaje;
-            runOnUiThread(() -> { aviso(m); dibujar(); });
+            runOnUiThread(() -> {
+                aviso(m);
+                dibujar();
+                if (m.equals("Sesión iniciada")) revisarMiNumero();
+            });
         }).start();
     }
 
@@ -694,6 +699,57 @@ public class MainActivity extends Activity {
     private void restaurar(Uri archivo) {
         abrir(new Intent(Intent.ACTION_VIEW).setDataAndType(archivo, "text/x-vcard")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+    }
+
+    // ===== ALERTA DE SPAM SOBRE MI PROPIO NÚMERO =====
+    private boolean alertaAbierta;
+
+    private void revisarMiNumero() {
+        if (Nube.correo(this) == null || alertaAbierta) return;
+        new Thread(() -> {
+            try {
+                int estado = Comunidad.miEstado(this);
+                runOnUiThread(() -> alertar(estado));
+            } catch (IOException | RuntimeException x) { /* sin conexión */ }
+        }).start();
+    }
+
+    private void alertar(int estado) {
+        if (isFinishing() || alertaAbierta) return;
+        if (estado == Comunidad.DE_POR_VIDA) {
+            Nube.salir(this);
+            alertaAbierta = true;
+            new AlertDialog.Builder(this).setTitle("⛔ Número bloqueado de por vida")
+                    .setMessage("Después de la advertencia, este número volvió a ser reportado como spam. "
+                            + "El número y la cuenta de este correo quedan bloqueados.")
+                    .setPositiveButton("Entendido", null)
+                    .setOnDismissListener(d -> { alertaAbierta = false; dibujar(); }).show();
+            return;
+        }
+        if (estado != Comunidad.MARCADO) return;
+        LinearLayout caja = e.columna();
+        caja.setPadding(e.dp(20), e.dp(8), e.dp(20), 0);
+        caja.addView(e.texto("Este SIM o número se encuentra en una base de datos y se detectó como spam.\n\n"
+                + "Puedes pedir una sola segunda oportunidad. ADVERTENCIA: si lo vuelves a usar para spam y 3 personas "
+                + "más lo reportan, el número y tu correo quedan bloqueados de por vida.", 15, TEXTO, false));
+        EditText razon = campo(caja, "Explica por qué no es spam", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        CheckBox acepto = new CheckBox(this);
+        acepto.setText("Declaro que no lo usaré para spam y acepto la advertencia");
+        caja.addView(acepto);
+        alertaAbierta = true;
+        AlertDialog d = new AlertDialog.Builder(this).setTitle("⚠ Alerta de spam").setView(caja)
+                .setPositiveButton("Registrar", null).setNegativeButton("Ahora no", null)
+                .setOnDismissListener(x -> alertaAbierta = false).create();
+        d.show();
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String t = razon.getText().toString().trim();
+            if (t.length() < 15 || t.length() > 500 || !acepto.isChecked()) {
+                aviso("Explica en al menos 15 letras y marca la casilla");
+                return;
+            }
+            d.dismiss();
+            enLaNube(() -> Comunidad.apelar(this, t), "Registrado. Tu número tiene una segunda oportunidad");
+        });
     }
 
     // ===== FAMILIA: crear el grupo, invitar, ver llamadas o unirse =====

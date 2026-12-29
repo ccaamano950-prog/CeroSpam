@@ -46,6 +46,23 @@ service cloud.firestore {
              .union(resource.data.quienes.toSet().difference(request.resource.data.quienes.toSet())) == [request.auth.uid].toSet();
     }
 
+    // Segunda oportunidad: una sola por número (no se puede cambiar ni borrar)
+    match /apelaciones/{numero} {
+      allow read: if verificado();
+      allow create: if verificado()
+        && request.resource.data.keys().hasOnly(['uid', 'base'])
+        && request.resource.data.uid == request.auth.uid
+        && get(/databases/$(database)/documents/reportes/$(numero)).data.total >= 3
+        && request.resource.data.base == get(/databases/$(database)/documents/reportes/$(numero)).data.total;
+
+      // La explicación la ve solo su autor (y tú desde la consola)
+      match /detalle/{uid} {
+        allow read: if yo(uid);
+        allow create: if yo(uid)
+          && get(/databases/$(database)/documents/apelaciones/$(numero)).data.uid == uid;
+      }
+    }
+
     match /invitaciones/{codigo} {
       allow get: if verificado();
       allow create: if verificado() && request.resource.data.grupo == request.auth.uid;

@@ -15,6 +15,67 @@ final class Comunidad {
     private static final int NECESARIOS = 3;
     private static final long CADA = 3 * 60 * 60 * 1000L;
 
+    // Estado del número propio
+    static final int LIMPIO = 0, MARCADO = 1, ADVERTIDO = 2, DE_POR_VIDA = 3;
+
+    private static long entero(JSONObject campos, String clave) {
+        JSONObject v = campos.optJSONObject(clave);
+        return v == null ? 0 : v.optLong("integerValue", 0);
+    }
+
+    /** Tras la advertencia, 3 personas nuevas que lo reporten lo bloquean de por vida. */
+    private static int estado(long total, JSONObject apelacion) {
+        if (apelacion == null) return total >= NECESARIOS ? MARCADO : LIMPIO;
+        return total - entero(apelacion, "base") >= NECESARIOS ? DE_POR_VIDA : ADVERTIDO;
+    }
+
+    private static int estadoDe(Nube.Sesion yo, String numero) throws IOException {
+        String n = URLEncoder.encode(numero, "UTF-8");
+        JSONObject r = Nube.leerDocumento(Nube.RAIZ + "reportes/" + n, yo.token);
+        return estado(r == null ? 0 : entero(r, "total"), Nube.leerDocumento(Nube.RAIZ + "apelaciones/" + n, yo.token));
+    }
+
+    private static String miNumero(Context c) {
+        return Reglas.normalizar(Datos.prefs(c).getString("numero", ""), Datos.codigoPais(c));
+    }
+
+    /** Revisa mi número y los que esta cuenta ya apeló (así no sirve cambiar de número). */
+    static int miEstado(Context c) throws IOException {
+        Nube.Sesion yo = Nube.sesion(c);
+        String mio = miNumero(c);
+        int peor = mio.matches("\\+[0-9]{9,15}") ? estadoDe(yo, mio) : LIMPIO;
+        try {
+            JSONArray r = Nube.consultar(yo.token, new JSONObject().put("structuredQuery", new JSONObject()
+                    .put("from", new JSONArray().put(new JSONObject().put("collectionId", "apelaciones")))
+                    .put("where", new JSONObject().put("fieldFilter", new JSONObject()
+                            .put("field", new JSONObject().put("fieldPath", "uid")).put("op", "EQUAL")
+                            .put("value", new JSONObject().put("stringValue", yo.uid))))));
+            for (int i = 0; i < r.length(); i++) {
+                JSONObject d = r.getJSONObject(i).optJSONObject("document");
+                if (d == null) continue;
+                String numero = d.getString("name").substring(d.getString("name").lastIndexOf('/') + 1);
+                if (estadoDe(yo, numero) == DE_POR_VIDA) return DE_POR_VIDA;
+            }
+        } catch (JSONException x) { throw new IOException("Respuesta no válida"); }
+        return peor;
+    }
+
+    /** Segunda oportunidad: una sola vez por número, con explicación y advertencia aceptada. */
+    static void apelar(Context c, String explicacion) throws IOException {
+        Nube.Sesion yo = Nube.sesion(c);
+        String n = URLEncoder.encode(miNumero(c), "UTF-8");
+        JSONObject r = Nube.leerDocumento(Nube.RAIZ + "reportes/" + n, yo.token);
+        if (r == null) return;
+        try {
+            Nube.escribir(Nube.RAIZ + "apelaciones/" + n, yo.token, new JSONObject()
+                    .put("uid", new JSONObject().put("stringValue", yo.uid))
+                    .put("base", new JSONObject().put("integerValue", Long.toString(entero(r, "total")))));
+            Nube.escribir(Nube.RAIZ + "apelaciones/" + n + "/detalle/" + yo.uid, yo.token, new JSONObject()
+                    .put("explicacion", new JSONObject().put("stringValue", explicacion)));
+        } catch (JSONException x) { throw new IOException("No se pudo registrar"); }
+        Datos.prefs(c).edit().remove("comunidad_fecha").apply();
+    }
+
     static Set<String> numeros(Context c) {
         return Datos.prefs(c).getStringSet("comunidad", new HashSet<>());
     }
@@ -82,10 +143,22 @@ final class Comunidad {
         JSONArray r = Nube.consultar(yo.token, new JSONObject().put("structuredQuery", new JSONObject()
                 .put("from", new JSONArray().put(new JSONObject().put("collectionId", "reportes")))
                 .put("where", filtro).put("limit", 5000)));
+        java.util.Map<String, JSONObject> apelados = new java.util.HashMap<>();
+        JSONArray a = Nube.consultar(yo.token, new JSONObject().put("structuredQuery", new JSONObject()
+                .put("from", new JSONArray().put(new JSONObject().put("collectionId", "apelaciones")))
+                .put("limit", 5000)));
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject d = a.getJSONObject(i).optJSONObject("document");
+            if (d != null) apelados.put(d.getString("name").substring(d.getString("name").lastIndexOf('/') + 1),
+                    d.getJSONObject("fields"));
+        }
         Set<String> lista = new HashSet<>();
         for (int i = 0; i < r.length(); i++) {
             JSONObject d = r.getJSONObject(i).optJSONObject("document");
-            if (d != null) lista.add(d.getString("name").substring(d.getString("name").lastIndexOf('/') + 1));
+            if (d == null) continue;
+            String numero = d.getString("name").substring(d.getString("name").lastIndexOf('/') + 1);
+            int estado = estado(entero(d.getJSONObject("fields"), "total"), apelados.get(numero));
+            if (estado == MARCADO || estado == DE_POR_VIDA) lista.add(numero);
         }
         Datos.prefs(c).edit().putStringSet("comunidad", lista).putLong("comunidad_fecha", System.currentTimeMillis()).apply();
     }
