@@ -552,9 +552,35 @@ public class MainActivity extends Activity {
         plan("Grupo familiar · 6 a 10", "$3.990 al mes", "O $39.900 al año.");
         plan("Empresa · hasta 20 números", "$5.000 al mes", "Próximamente.");
         plan("Empresa · 21 a 70 números", "$10.000 al mes", "Próximamente.");
-        plan("Empresa · 100 a 500 números", "$20.000 al mes", "Próximamente.");
+        plan("Empresa · 71 a 500 números", "$20.000 al mes", "Próximamente.");
         plan("Formas de pago", "Mercado Pago", "Tarjeta de crédito o débito. Próximamente.");
+        contenido.addView(boton("Registrar mi empresa", this::registrarEmpresa), margen());
         contenido.addView(e.texto("Precios en pesos chilenos. Por ahora no se cobra nada.", 13, GRIS, false));
+    }
+
+    private void registrarEmpresa() {
+        if (Nube.correo(this) == null) { aviso("Primero crea tu cuenta con el correo de la empresa, en Ajustes"); return; }
+        if (!Empresa.correoInstitucional(Nube.correo(this))) {
+            aviso("Usa un correo institucional, no Gmail, Hotmail ni similares");
+            return;
+        }
+        LinearLayout f = e.columna();
+        f.setPadding(e.dp(20), e.dp(8), e.dp(20), 0);
+        EditText nombre = campo(f, "Nombre de la empresa", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        EditText rut = campo(f, "RUT de la empresa, ej: 76.086.428-5", InputType.TYPE_CLASS_TEXT);
+        EditText jefe = campo(f, "Representante legal", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        new AlertDialog.Builder(this).setTitle("Registrar empresa").setView(f)
+                .setPositiveButton("Enviar", (d, w) -> {
+                    String n = nombre.getText().toString().trim(), r = rut.getText().toString().trim(),
+                            j = jefe.getText().toString().trim();
+                    if (n.isEmpty() || j.isEmpty()) { aviso("Completa todos los datos"); return; }
+                    if (!Empresa.rutValido(r)) { aviso("El RUT no es válido"); return; }
+                    enLaNube(() -> {
+                        if ("aprobada".equals(Empresa.estado(this))) throw new IOException("Tu empresa ya está aprobada");
+                        Empresa.registrar(this, n, r, j);
+                    }, "Registro enviado. Queda pendiente de revisión");
+                })
+                .setNegativeButton("Cancelar", null).show();
     }
 
     private void plan(String nombre, String precio, String detalle) {
