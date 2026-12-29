@@ -12,6 +12,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.ImageDecoder;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.CallLog;
 import android.provider.ContactsContract;
@@ -35,6 +36,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import static cl.cerospam.app.Estilo.*;
 
@@ -43,6 +47,9 @@ public class MainActivity extends Activity {
     private LinearLayout pantalla, contenido, lista;
     private int pestana, filtro;
     private String busqueda = "", detalle, detalleNombre, borrador = "";
+    private String miGrupo;
+    private List<Familia.Integrante> integrantes = new ArrayList<>();
+    private boolean familiaCargada;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -76,6 +83,12 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         dibujar();
+        if (Familia.compartoCon(this) != null) {
+            Familia.mostrarAviso(this);
+            new Thread(() -> {
+                try { Familia.compartir(this); } catch (Exception x) { /* sin conexión */ }
+            }).start();
+        }
     }
 
     @Override
@@ -133,7 +146,8 @@ public class MainActivity extends Activity {
             centro.addView(marcar, p);
         } else if (pestana == 1) mensajes();
         else if (pestana == 2) bloqueados();
-        else ajustes();
+        else if (pestana == 3) ajustes();
+        else familia();
         pantalla.addView(centro, new LinearLayout.LayoutParams(-1, 0, 1));
         menu();
     }
@@ -162,7 +176,7 @@ public class MainActivity extends Activity {
             });
             fila.addView(buscar, e.parte());
         } else {
-            String[] titulos = {"", "Mensajes", "Bloqueados", "Ajustes"};
+            String[] titulos = {"", "Mensajes", "Bloqueados", "Ajustes", "Familia"};
             TextView t = e.texto(titulos[pestana], 20, TEXTO, true);
             t.setPadding(e.dp(12), e.dp(8), 0, e.dp(8));
             fila.addView(t, e.parte());
@@ -176,8 +190,8 @@ public class MainActivity extends Activity {
         LinearLayout menu = new LinearLayout(this);
         menu.setBackgroundColor(Color.WHITE);
         menu.setElevation(e.dp(8));
-        String[] nombres = {"Llamadas", "Mensajes", "Bloqueados", "Ajustes"};
-        int[] iconos = {R.drawable.ic_telefono, R.drawable.ic_mensaje, R.drawable.ic_bloqueo, R.drawable.ic_ajustes};
+        String[] nombres = {"Llamadas", "Mensajes", "Bloqueados", "Ajustes", "Familia"};
+        int[] iconos = {R.drawable.ic_telefono, R.drawable.ic_mensaje, R.drawable.ic_bloqueo, R.drawable.ic_ajustes, R.drawable.ic_familia};
         for (int i = 0; i < nombres.length; i++) {
             final int n = i;
             boolean si = i == pestana;
@@ -209,6 +223,9 @@ public class MainActivity extends Activity {
                     Manifest.permission.READ_CALL_LOG}, 3));
         else if (!Settings.canDrawOverlays(this)) activar("Permitir el aviso en pantalla", () ->
                 abrir(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
+
+        if (Familia.compartoCon(this) != null) activar("Compartes tus llamadas recibidas con " + Familia.compartoCon(this),
+                () -> { pestana = 4; dibujar(); });
 
         LinearLayout chips = new LinearLayout(this);
         String[] nombres = {"Todos", "Perdidas", "Spam"};
@@ -513,8 +530,9 @@ public class MainActivity extends Activity {
         titulo("Planes y precios");
         plan("Bloqueo y aviso de llamadas", "Gratis", "Bloquear, reportar y saber quién llama.");
         plan("Recuperar contactos", "$2.990", "Por cada recuperación desde la nube.");
-        plan("Grupo familiar · hasta 5", "$1.990 al mes", "O $19.900 al año. Próximamente.");
-        plan("Grupo familiar · 6 a 10", "$3.990 al mes", "O $39.900 al año. Próximamente.");
+        plan("Grupo familiar · hasta 5", "$1.990 al mes", "O $19.900 al año.");
+        plan("Grupo familiar · 6 a 10", "$3.990 al mes", "O $39.900 al año.");
+        plan("Formas de pago", "Mercado Pago", "Tarjeta de crédito o débito. Próximamente.");
         contenido.addView(e.texto("Precios en pesos chilenos. Por ahora no se cobra nada.", 13, GRIS, false));
     }
 
@@ -568,7 +586,14 @@ public class MainActivity extends Activity {
             t.addView(boton("Recuperar de la nube", () -> startActivityForResult(
                     new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                             .setType("text/x-vcard").putExtra(Intent.EXTRA_TITLE, "contactos-recuperados.vcf"), 7)), margen());
-            t.addView(boton("Cerrar sesión", () -> { Nube.salir(this); dibujar(); }), margen());
+            t.addView(boton("Cerrar sesión", () -> {
+                if (Familia.compartoCon(this) != null) { aviso("Primero sal del grupo familiar"); return; }
+                Nube.salir(this);
+                miGrupo = null;
+                integrantes.clear();
+                familiaCargada = false;
+                dibujar();
+            }), margen());
         }
         contenido.addView(t, margen());
     }
@@ -652,6 +677,136 @@ public class MainActivity extends Activity {
     private void restaurar(Uri archivo) {
         abrir(new Intent(Intent.ACTION_VIEW).setDataAndType(archivo, "text/x-vcard")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+    }
+
+    // ===== FAMILIA: crear el grupo, invitar, ver llamadas o unirse =====
+    private void familia() {
+        if (Nube.correo(this) == null) {
+            contenido.addView(vacio("Para usar el grupo familiar, primero crea tu cuenta en Ajustes."));
+            return;
+        }
+        String comparto = Familia.compartoCon(this);
+        LinearLayout mio = caja("Mi grupo familiar");
+        if (!familiaCargada) {
+            mio.addView(e.texto("Toca para cargar o crear tu grupo.", 13, GRIS, false));
+            mio.addView(boton("Ver mi grupo", this::cargarFamilia), margen());
+        } else if (miGrupo == null) {
+            EditText nombre = campo(mio, "Nombre, ej: Familia Pérez", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+            mio.addView(boton("Crear grupo", () -> {
+                String n = nombre.getText().toString().trim();
+                if (n.isEmpty() || n.length() > 40) { aviso("Escribe un nombre de hasta 40 letras"); return; }
+                enLaNube(() -> { Familia.crear(this, n); miGrupo = n; }, "Grupo creado");
+            }), margen());
+        } else {
+            mio.addView(e.texto(miGrupo + " · " + integrantes.size() + " de " + Familia.MAXIMO, 14, GRIS, false));
+            for (Familia.Integrante m : integrantes) mio.addView(fila(m.nombre, false, m.nombre, m.numero, GRIS,
+                    R.drawable.ic_bloqueo, () -> confirmar("¿Quitar a " + m.nombre + " del grupo?", () -> enLaNube(() -> {
+                        Familia.quitar(this, m.uid);
+                        integrantes = Familia.integrantes(this);
+                    }, "Integrante quitado")), () -> verLlamadas(m)));
+            mio.addView(e.texto("Toca un nombre para ver sus llamadas recibidas.", 13, GRIS, false));
+            mio.addView(boton("Actualizar", this::cargarFamilia), margen());
+            EditText numero = campo(mio, "Número del integrante, ej: +56 9 1234 5678", InputType.TYPE_CLASS_PHONE);
+            mio.addView(boton("Agregar integrante", () -> invitar(numero.getText().toString())), margen());
+            mio.addView(boton("Eliminar grupo", () -> confirmar("¿Eliminar " + miGrupo + "?", () -> enLaNube(() -> {
+                Familia.eliminar(this);
+                miGrupo = null;
+                integrantes = new ArrayList<>();
+            }, "Grupo eliminado"))), margen());
+        }
+        contenido.addView(mio, margen());
+
+        LinearLayout unir = caja(comparto == null ? "Unirme a un grupo" : "Estás en " + comparto);
+        if (comparto != null) {
+            unir.addView(e.texto("El administrador ve las llamadas que recibes: número, nombre guardado, fecha y si contestaste.", 14, GRIS, false));
+            unir.addView(boton("Salir del grupo", () -> confirmar("¿Salir de " + comparto + "?",
+                    () -> enLaNube(() -> Familia.salir(this), "Saliste del grupo"))), margen());
+        } else {
+            EditText nombre = campo(unir, "Tu nombre", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+            EditText numero = campo(unir, "Tu número", InputType.TYPE_CLASS_PHONE);
+            numero.setText(Datos.prefs(this).getString("numero", ""));
+            EditText codigo = campo(unir, "Código que te enviaron", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+            unir.addView(boton("Revisar invitación", () -> unirme(nombre.getText().toString().trim(),
+                    numero.getText().toString(), codigo.getText().toString())), margen());
+        }
+        contenido.addView(unir, margen());
+    }
+
+    private void cargarFamilia() {
+        enLaNube(() -> {
+            miGrupo = Familia.miGrupo(this);
+            integrantes = miGrupo == null ? new ArrayList<>() : Familia.integrantes(this);
+            familiaCargada = true;
+        }, "Listo");
+    }
+
+    private void invitar(String escrito) {
+        String numero = Reglas.normalizar(escrito, Datos.codigoPais(this));
+        if (!numero.matches("\\+[0-9]{8,15}")) { aviso("Escribe un número válido"); return; }
+        if (integrantes.size() >= Familia.MAXIMO) { aviso("El grupo ya está completo"); return; }
+        String grupo = miGrupo;
+        String[] codigo = new String[1];
+        enLaNube(() -> {
+            codigo[0] = Familia.invitar(this, grupo, numero);
+            runOnUiThread(() -> abrir(new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", numero, null))
+                    .putExtra("sms_body", "Te invito al grupo " + grupo + " de CeroSpam. Si aceptas, veré las llamadas "
+                            + "que recibes. Tu código: " + codigo[0] + " (dura 30 minutos).")));
+        }, "Envía el mensaje para que reciba su código");
+    }
+
+    private void unirme(String nombre, String numero, String codigo) {
+        if (nombre.isEmpty() || nombre.length() > 40 || numero.trim().isEmpty() || codigo.trim().isEmpty()) {
+            aviso("Completa tu nombre, número y código");
+            return;
+        }
+        if (!tiene(Manifest.permission.READ_CALL_LOG)) {
+            aviso("Primero activa el aviso de quién llama, en Llamadas");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33 && !tiene(Manifest.permission.POST_NOTIFICATIONS)) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 8);
+            return;
+        }
+        Familia.Invitacion[] i = new Familia.Invitacion[1];
+        enLaNube(() -> {
+            i[0] = Familia.revisar(this, codigo, numero);
+            runOnUiThread(() -> new AlertDialog.Builder(this)
+                    .setTitle("¿Unirte a " + i[0].nombreGrupo + "?")
+                    .setMessage("El administrador podrá ver las llamadas que recibas desde ahora: número, nombre guardado, "
+                            + "fecha y si contestaste. No ve tus conversaciones, mensajes ni ubicación. "
+                            + "Verás un aviso permanente y puedes salir cuando quieras.")
+                    .setPositiveButton("Acepto", (d, w) -> enLaNube(() -> Familia.aceptar(this, i[0], nombre), "Ya estás en el grupo"))
+                    .setNegativeButton("No", null).show());
+        }, "Revisa lo que vas a compartir");
+    }
+
+    private void verLlamadas(Familia.Integrante m) {
+        StringBuilder t = new StringBuilder();
+        try {
+            JSONArray a = new JSONArray(m.llamadas.isEmpty() ? "[]" : m.llamadas);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject l = a.getJSONObject(i);
+                String quien = l.optString("q");
+                t.append(fecha(l.optLong("f"))).append(l.optBoolean("c") ? "  Contestada\n" : "  No contestada\n")
+                        .append(quien.isEmpty() ? "" : quien + " · ").append(l.optString("n")).append("\n\n");
+            }
+        } catch (JSONException x) { t.append("No se pudo leer"); }
+        new AlertDialog.Builder(this).setTitle("Llamadas de " + m.nombre)
+                .setMessage(t.length() == 0 ? "Todavía no hay llamadas." : t.toString())
+                .setPositiveButton("Cerrar", null).show();
+    }
+
+    private void confirmar(String pregunta, Runnable si) {
+        new AlertDialog.Builder(this).setTitle(pregunta)
+                .setPositiveButton("Sí", (d, i) -> si.run())
+                .setNegativeButton("No", null).show();
+    }
+
+    private LinearLayout caja(String titulo) {
+        LinearLayout t = tarjeta();
+        t.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
+        t.addView(e.texto(titulo, 17, TEXTO, true));
+        return t;
     }
 
     // ===== PIEZAS =====

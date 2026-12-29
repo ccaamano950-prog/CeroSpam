@@ -1,9 +1,42 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function verificado() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function yo(uid) {
+      return verificado() && request.auth.uid == uid;
+    }
+
+    // Contactos: cada persona ve solo los suyos
     match /usuarios/{uid}/{documento=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid
-                         && request.auth.token.email_verified == true;
+      allow read, write: if yo(uid);
+    }
+
+    // Grupo familiar: su identificador es el del administrador
+    match /grupos/{grupo} {
+      allow read, write: if yo(grupo);
+
+      match /miembros/{uid} {
+        allow get: if yo(uid) || yo(grupo);
+        allow list: if yo(grupo);
+        allow delete: if yo(uid) || yo(grupo);
+        // Entrar solo con un código vigente, de este grupo y para ese número
+        allow create: if yo(uid)
+          && get(/databases/$(database)/documents/invitaciones/$(request.resource.data.codigo)).data.grupo == grupo
+          && get(/databases/$(database)/documents/invitaciones/$(request.resource.data.codigo)).data.numero == request.resource.data.numero
+          && get(/databases/$(database)/documents/invitaciones/$(request.resource.data.codigo)).data.vence > request.time;
+        // Cada integrante solo actualiza su propio registro de llamadas
+        allow update: if yo(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['llamadas']);
+      }
+    }
+
+    match /invitaciones/{codigo} {
+      allow get: if verificado();
+      allow create: if verificado() && request.resource.data.grupo == request.auth.uid;
+      allow delete: if verificado() && (resource.data.grupo == request.auth.uid
+        || get(/databases/$(database)/documents/grupos/$(resource.data.grupo)/miembros/$(request.auth.uid)).data.codigo == codigo);
     }
   }
 }

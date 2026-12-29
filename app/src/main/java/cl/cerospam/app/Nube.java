@@ -24,10 +24,12 @@ final class Nube {
     private static final String CLAVE = "AIzaSyB_4v7rGZrrSkZX_Kr7jIDhwkvmSWhCZgw",
             CUENTAS = "https://identitytoolkit.googleapis.com/v1/accounts:",
             TOKEN = "https://securetoken.googleapis.com/v1/token?key=" + CLAVE,
-            DATOS = "https://firestore.googleapis.com/v1/projects/cerospam-1/databases/(default)/documents/usuarios/";
+            RAIZ_URL = "https://firestore.googleapis.com/v1/projects/cerospam-1/databases/(default)/documents/";
+    static final String RAIZ = RAIZ_URL;
+    private static final String DATOS = RAIZ_URL + "usuarios/";
     private static final int PARTE = 700_000;   // cada documento admite hasta 1 MB
 
-    private static final class Sesion {
+    static final class Sesion {
         String uid, token;
     }
 
@@ -69,7 +71,7 @@ final class Nube {
         } catch (JSONException x) { throw new IOException("Respuesta no válida"); }
     }
 
-    private static Sesion sesion(Context c) throws IOException {
+    static Sesion sesion(Context c) throws IOException {
         String cuerpo = "grant_type=refresh_token&refresh_token="
                 + URLEncoder.encode(Datos.prefs(c).getString("fb_sesion", ""), "UTF-8");
         Respuesta r = pedir("POST", TOKEN, null, "application/x-www-form-urlencoded",
@@ -152,7 +154,7 @@ final class Nube {
         throw new IOException("No se pudo (error " + r.estado + ")");
     }
 
-    private static JSONObject leerDocumento(String url, String token) throws IOException {
+    static JSONObject leerDocumento(String url, String token) throws IOException {
         Respuesta r = pedir("GET", url, token, null, null);
         if (r.estado == 404) return null;
         revisar(r);
@@ -160,9 +162,31 @@ final class Nube {
         catch (JSONException x) { throw new IOException("Respuesta no válida"); }
     }
 
-    private static void escribir(String url, String token, JSONObject campos) throws IOException, JSONException {
+    static void escribir(String url, String token, JSONObject campos) throws IOException, JSONException {
         revisar(pedir("PATCH", url, token, "application/json",
                 new JSONObject().put("fields", campos).toString().getBytes(StandardCharsets.UTF_8)));
+    }
+
+    static JSONObject listar(String url, String token) throws IOException {
+        Respuesta r = pedir("GET", url, token, null, null);
+        revisar(r);
+        try { return new JSONObject(r.texto); }
+        catch (JSONException x) { throw new IOException("Respuesta no válida"); }
+    }
+
+    static void borrar(String url, String token) throws IOException {
+        Respuesta r = pedir("DELETE", url, token, null, null);
+        if (r.estado != 404) revisar(r);
+    }
+
+    /** Cambia un solo campo de un documento que ya existe. false si ya no existe o no tengo permiso. */
+    static boolean actualizar(String url, String token, String campo, JSONObject valor) throws IOException, JSONException {
+        Respuesta r = pedir("PATCH", url + "?updateMask.fieldPaths=" + campo + "&currentDocument.exists=true", token,
+                "application/json", new JSONObject().put("fields", new JSONObject().put(campo, valor))
+                        .toString().getBytes(StandardCharsets.UTF_8));
+        if (r.estado == 404 || r.estado == 403) return false;
+        revisar(r);
+        return true;
     }
 
     private static void revisar(Respuesta r) throws IOException {

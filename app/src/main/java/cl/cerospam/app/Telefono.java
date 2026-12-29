@@ -26,6 +26,7 @@ public class Telefono extends BroadcastReceiver {
             return;
         }
         Aviso.quitar(c);
+        if (TelephonyManager.EXTRA_STATE_IDLE.equals(estado) && Familia.compartoCon(c) != null) compartirConFamilia(c);
         long desde = p.getLong("sonando", 0);
         p.edit().remove("sonando").apply();
         if (!TelephonyManager.EXTRA_STATE_IDLE.equals(estado) || desde == 0 || !p.getBoolean("antibot", true)
@@ -35,6 +36,17 @@ public class Telefono extends BroadcastReceiver {
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             try { revisar(c, desde); } finally { pendiente.finish(); }
         }, 1500);
+    }
+
+    private void compartirConFamilia(Context c) {
+        Context app = c.getApplicationContext();
+        Familia.mostrarAviso(app);
+        new Thread(() -> {
+            try {
+                Thread.sleep(2000);   // el registro tarda un momento en escribirse
+                Familia.compartir(app);
+            } catch (Exception x) { /* se vuelve a intentar al abrir la app */ }
+        }).start();
     }
 
     /** Solo bloquea llamadas perdidas: si la cortaste tú, no cuenta. */
