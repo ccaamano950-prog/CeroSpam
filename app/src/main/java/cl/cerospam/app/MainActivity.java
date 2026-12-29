@@ -505,6 +505,26 @@ public class MainActivity extends Activity {
                 new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 6)), margen());
         contenido.addView(respaldo, margen());
         cuenta();
+        planes();
+    }
+
+    // ===== PLANES Y PRECIOS (todavía no se cobra) =====
+    private void planes() {
+        titulo("Planes y precios");
+        plan("Bloqueo y aviso de llamadas", "Gratis", "Bloquear, reportar y saber quién llama.");
+        plan("Recuperar contactos", "$2.990", "Por cada recuperación desde la nube.");
+        plan("Grupo familiar · hasta 5", "$1.990 al mes", "O $19.900 al año. Próximamente.");
+        plan("Grupo familiar · 6 a 10", "$3.990 al mes", "O $39.900 al año. Próximamente.");
+        contenido.addView(e.texto("Precios en pesos chilenos. Por ahora no se cobra nada.", 13, GRIS, false));
+    }
+
+    private void plan(String nombre, String precio, String detalle) {
+        LinearLayout t = tarjeta();
+        t.setPadding(e.dp(16), e.dp(12), e.dp(16), e.dp(12));
+        t.addView(e.texto(nombre, 15, TEXTO, false));
+        t.addView(e.texto(precio, 22, VERDE, true));
+        t.addView(e.texto(detalle, 13, GRIS, false));
+        contenido.addView(t, margen());
     }
 
     // ===== MI CUENTA: respaldo en la nube =====
