@@ -123,6 +123,11 @@ final class Nube {
         } catch (JSONException x) { throw new IOException("Respuesta no válida"); }
     }
 
+    static void borrarUsuario(String token) throws IOException {
+        try { cuenta("delete", new JSONObject().put("idToken", token)); }
+        catch (JSONException x) { throw new IOException("Respuesta no válida"); }
+    }
+
     // ===== GUARDAR CONTACTOS =====
     /** Escribe las partes con un nombre nuevo y solo al final cambia el índice: nunca queda a medias. */
     static void subir(Context c, byte[] vcf) throws IOException {

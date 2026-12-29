@@ -640,6 +640,7 @@ public class MainActivity extends Activity {
 
     // ===== AJUSTES: foto de portada, tu número y opciones =====
     private void ajustes() {
+        ayuda();
         LinearLayout yo = tarjeta();
         yo.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
         formularioRegistro(yo);
@@ -689,6 +690,95 @@ public class MainActivity extends Activity {
                 new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 6)), margen());
         contenido.addView(respaldo, margen());
         planes();
+    }
+
+    // ===== ¿NECESITAS AYUDA? =====
+    private void ayuda() {
+        LinearLayout t = caja("¿Necesitas ayuda?");
+        t.addView(boton("Ayuda con un servicio", this::ayudaServicio), margen());
+        t.addView(boton("Lista de servicios y precios", () -> explicar("Servicios y precios",
+                "Bloqueo y aviso de llamadas: gratis\n\nPremium sin anuncios: $1.250 al mes o $12.000 al año\n\n"
+                + "Recuperar contactos: $490 al mes o $3.000 al año\n\nFamilia 1 a 5: $990 al mes o $8.000 al año\n\n"
+                + "Familia 6 a 10: $1.490 al mes o $12.000 al año\n\nFamilia 11 a 30: $2.490 al mes o $20.000 al año\n\n"
+                + "Precios de lanzamiento. Por ahora no se cobra nada.")), margen());
+        t.addView(boton("Enviar mi lista de contactos a mi correo", this::enviarContactos), margen());
+        t.addView(boton("Activar código promocional", this::pedirCodigo), margen());
+        t.addView(boton("Darme de baja", () -> explicar("Darme de baja",
+                "No tienes ningún cobro activo: CeroSpam todavía no cobra.")), margen());
+        Button eliminar = boton("Eliminar mi cuenta completa", () -> new AlertDialog.Builder(this)
+                .setTitle("¿Eliminar tu cuenta?")
+                .setMessage("Se borran tu correo, tu respaldo de contactos, tu grupo familiar, tus reportes, tu nombre "
+                        + "registrado y tus bloqueos en este teléfono. Los contactos del teléfono no se tocan. "
+                        + "Si apelaste un número, ese registro se conserva. No se puede deshacer.")
+                .setPositiveButton("Eliminar", (d, w) -> eliminarCuenta())
+                .setNegativeButton("Cancelar", null).show());
+        eliminar.setBackground(e.redondo(ROJO, 8));
+        t.addView(eliminar, margen());
+        contenido.addView(t, margen());
+    }
+
+    private void explicar(String titulo, String texto) {
+        new AlertDialog.Builder(this).setTitle(titulo).setMessage(texto).setPositiveButton("Cerrar", null).show();
+    }
+
+    private void ayudaServicio() {
+        String[] temas = {"Bloquear un número", "No suena la voz", "Crear mi cuenta", "Recuperar contactos", "Grupo familiar"};
+        String[] pasos = {
+            "1. Abre Bloqueados.\n2. Escribe el número con +56.\n3. Toca Bloquear número.",
+            "1. Pon el teléfono con sonido.\n2. Sube el volumen multimedia.\n3. En Llamadas, activa los botones que aparezcan arriba.",
+            "1. En Ajustes escribe tu número, correo y contraseña.\n2. Toca Crear cuenta.\n3. Abre el enlace del correo (revisa spam).\n4. Toca Entrar.",
+            "1. Entra con tu correo en Ajustes.\n2. Toca Recuperar de la nube.\n3. Elige dónde guardar el archivo.\n4. Confirma la importación en Contactos.",
+            "1. Abre Familia.\n2. Crea tu grupo.\n3. Agrega el número del integrante.\n4. Envíale el código por correo."};
+        new AlertDialog.Builder(this).setTitle("¿Con qué necesitas ayuda?")
+                .setItems(temas, (d, i) -> explicar(temas[i], pasos[i]))
+                .setNegativeButton("Cancelar", null).show();
+    }
+
+    /** Abre el correo con la lista (nombre y número) lista para enviarla a tu propio correo. */
+    private void enviarContactos() {
+        if (!tiene(Manifest.permission.READ_CONTACTS)) {
+            requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 3);
+            return;
+        }
+        StringBuilder lista = new StringBuilder();
+        boolean cortada = false;
+        try (Cursor c = getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, new String[]{
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER},
+                null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE LOCALIZED")) {
+            while (c != null && c.moveToNext()) {
+                if (lista.length() > 30000) { cortada = true; break; }   // un correo más largo no se puede abrir
+                lista.append(c.getString(0)).append(": ").append(c.getString(1)).append('\n');
+            }
+        }
+        if (lista.length() == 0) { aviso("No hay contactos"); return; }
+        if (cortada) {
+            lista.append("\n(Lista incompleta: usa Guardar respaldo para tenerlos todos.)");
+            aviso("Son muchos contactos: va solo una parte. Usa Guardar respaldo para todos");
+        }
+        correo(Nube.correo(this), "Mis contactos - CeroSpam", lista.toString());
+    }
+
+    private void eliminarCuenta() {
+        aviso("Un momento…");
+        new Thread(() -> {
+            String resultado;
+            try {
+                boolean nombreBorrado = Cuenta.eliminar(this);
+                resultado = nombreBorrado ? "Tu cuenta y tus datos fueron eliminados."
+                        : "Tu cuenta fue eliminada. Tu nombre registrado no se pudo borrar porque se creó en una "
+                        + "instalación anterior: pide que lo borren.";
+            } catch (Exception x) {
+                resultado = "No se pudo eliminar todo. Revisa tu conexión e inténtalo de nuevo.";
+            }
+            String r = resultado;
+            runOnUiThread(() -> {
+                miGrupo = null;
+                integrantes = new ArrayList<>();
+                familiaCargada = false;
+                dibujar();
+                explicar("Eliminar cuenta", r);
+            });
+        }).start();
     }
 
     // ===== PLANES Y PRECIOS (todavía no se cobra) =====
