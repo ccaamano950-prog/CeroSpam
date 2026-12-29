@@ -13,6 +13,19 @@ service cloud.firestore {
       allow read, write: if yo(uid);
     }
 
+    // Nombre con que se muestra cada número. Se consulta de a uno: no se puede listar
+    match /perfiles/{numero} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['nombre', 'uid'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 40;
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['nombre', 'uid'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 40;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
     // Grupo familiar: su identificador es el del administrador
     match /grupos/{grupo} {
       allow read, write: if yo(grupo);

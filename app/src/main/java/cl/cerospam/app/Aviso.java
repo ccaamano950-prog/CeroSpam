@@ -32,6 +32,7 @@ final class Aviso {
     private static final Handler HILO = new Handler(Looper.getMainLooper());
     private static View vista;
     private static TextToSpeech voz;
+    private static int llamada;   // cambia cada vez que se quita el aviso
 
     /** Nombre en los contactos, o null si no está (o no hay permiso). */
     static String contacto(Context c, String numero) {
@@ -51,12 +52,42 @@ final class Aviso {
             String frase = nombre != null ? "Te está llamando " + nombre
                     : sospechoso ? "Te está llamando posible spam, te sugiero bloquearlo"
                     : "Te está llamando un número desconocido";
-            if (Settings.canDrawOverlays(c)) dibujar(c, numero, nombre, titulo, sospechoso);
-            AudioManager audio = c.getSystemService(AudioManager.class);
-            // En silencio o vibración no habla
-            if (Datos.prefs(c).getBoolean("voz", true) && audio.getRingerMode() == AudioManager.RINGER_MODE_NORMAL) decir(c, frase);
+            if (Settings.canDrawOverlays(c)) dibujar(c, numero, nombre, titulo, null, sospechoso);
             HILO.postDelayed(() -> quitarAhora(c), 90000);   // por si el teléfono no avisa que terminó
+            if (nombre != null || sospechoso || numero.isEmpty()) hablar(c, frase);
+            else buscarNombre(c, numero, frase);
         });
+    }
+
+    /** No está en mis contactos: busca si se registró en CeroSpam. Espera como máximo 2,5 segundos para hablar. */
+    private static void buscarNombre(Context c, String numero, String frase) {
+        int esta = llamada;
+        Runnable sinNombre = () -> hablar(c, frase);
+        HILO.postDelayed(sinNombre, 2500);
+        new Thread(() -> {
+            String registrado;
+            try { registrado = Perfil.buscar(c, numero); }
+            catch (Exception x) { return; }
+            if (registrado == null) return;
+            HILO.post(() -> {
+                if (esta != llamada) return;   // ya contestaste o cortaron
+                HILO.removeCallbacks(sinNombre);
+                if (vista != null) {
+                    c.getSystemService(WindowManager.class).removeView(vista);
+                    vista = null;
+                    dibujar(c, numero, null, registrado, "No está en tus contactos · nombre sin verificar", false);
+                }
+                if (voz != null) { voz.shutdown(); voz = null; }   // repetir() se detiene al ver voz == null
+                hablar(c, "Te está llamando " + registrado + ", no está en tus contactos");
+            });
+        }).start();
+    }
+
+    private static void hablar(Context c, String frase) {
+        // En silencio o vibración no habla
+        if (voz == null && Datos.prefs(c).getBoolean("voz", true)
+                && c.getSystemService(AudioManager.class).getRingerMode() == AudioManager.RINGER_MODE_NORMAL)
+            decir(c, frase);
     }
 
     static void quitar(Context c) {
@@ -90,6 +121,7 @@ final class Aviso {
     }
 
     private static void quitarAhora(Context c) {
+        llamada++;
         HILO.removeCallbacksAndMessages(null);
         if (voz != null) { voz.shutdown(); voz = null; }
         if (vista != null) {
@@ -99,7 +131,8 @@ final class Aviso {
     }
 
     // ===== TARJETA DE LLAMADA: tu foto de portada, quién llama y botones =====
-    private static void dibujar(Context c, String numero, String nombre, String titulo, boolean sospechoso) {
+    private static void dibujar(Context c, String numero, String nombre, String titulo, String nota,
+                                boolean sospechoso) {
         Estilo e = new Estilo(c);
         LinearLayout tarjeta = e.columna();
         tarjeta.setBackground(e.redondo(Color.WHITE, 28));
@@ -126,6 +159,7 @@ final class Aviso {
         t.setGravity(Gravity.CENTER);
         arriba.addView(t);
         if (!numero.isEmpty()) arriba.addView(e.texto(numero, 16, 0xDDFFFFFF, false));
+        if (nota != null) arriba.addView(e.texto(nota, 13, 0xDDFFFFFF, false));
         cabeza.addView(arriba, new FrameLayout.LayoutParams(-1, -2));
         tarjeta.addView(cabeza, new LinearLayout.LayoutParams(-1, -2));
 

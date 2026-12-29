@@ -65,10 +65,6 @@ public class MainActivity extends Activity {
         pantalla.setFitsSystemWindows(true);
         pantalla.setBackgroundColor(FONDO);
         setContentView(pantalla);
-        if (Nube.correo(this) == null && !Datos.prefs(this).getBoolean("bienvenida", false)) {
-            pestana = 3;
-            Datos.prefs(this).edit().putBoolean("bienvenida", true).apply();
-        }
         recibir(getIntent());
     }
 
@@ -134,9 +130,43 @@ public class MainActivity extends Activity {
         dibujar();
     }
 
+    // ===== PRIMER PASO: MI NOMBRE Y NÚMERO =====
+    private void registro() {
+        ScrollView s = new ScrollView(this);
+        LinearLayout t = e.columna();
+        t.setPadding(e.dp(24), e.dp(48), e.dp(24), e.dp(24));
+        formularioRegistro(t);
+        t.addView(boton("Ahora no", () -> {
+            Datos.prefs(this).edit().putBoolean("sin_registro", true).apply();
+            dibujar();
+        }), margen());
+        s.addView(t);
+        pantalla.addView(s);
+    }
+
+    private void formularioRegistro(LinearLayout t) {
+        t.addView(e.texto("Registra tu número", 22, TEXTO, true));
+        t.addView(e.texto("Tu nombre y número se guardan en CeroSpam y los verá quien reciba tu llamada "
+                + "y no te tenga en sus contactos. No necesitas correo.", 14, GRIS, false));
+        EditText nombre = campo(t, "Tu nombre", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        nombre.setText(Datos.prefs(this).getString("nombre", ""));
+        EditText numero = campo(t, "Tu número, ej: +56 9 1234 5678", InputType.TYPE_CLASS_PHONE);
+        numero.setText(Datos.prefs(this).getString("numero", ""));
+        t.addView(boton("Registrar", () -> {
+            String n = nombre.getText().toString().trim();
+            String num = Reglas.normalizar(numero.getText().toString(), Datos.codigoPais(this));
+            if (n.length() < 2 || n.length() > 40 || !num.matches("\\+[0-9]{8,15}")) {
+                aviso("Escribe tu nombre y un número válido");
+                return;
+            }
+            enLaNube(() -> Perfil.registrar(this, num, n), "Listo, quedaste registrado");
+        }), margen());
+    }
+
     // ===== PANTALLA PRINCIPAL =====
     private void dibujar() {
         pantalla.removeAllViews();
+        if (!Perfil.registrado(this) && !Datos.prefs(this).getBoolean("sin_registro", false)) { registro(); return; }
         if (detalle != null) { ficha(); return; }
         encabezado();
         FrameLayout centro = new FrameLayout(this);
@@ -261,8 +291,8 @@ public class MainActivity extends Activity {
         if (Familia.compartoCon(this) != null) activar("Compartes tus llamadas recibidas con " + Familia.compartoCon(this),
                 () -> { pestana = 4; dibujar(); });
 
-        if (Nube.correo(this) == null) activar("Activar mi cuenta con correo y contraseña",
-                () -> { pestana = 3; dibujar(); });
+        if (!Perfil.registrado(this)) activar("Registrar mi nombre y número",
+                () -> { Datos.prefs(this).edit().remove("sin_registro").apply(); dibujar(); });
 
         LinearLayout chips = new LinearLayout(this);
         String[] nombres = {"Todos", "Perdidas", "Spam"};
@@ -523,6 +553,10 @@ public class MainActivity extends Activity {
 
     // ===== AJUSTES: foto de portada, tu número y opciones =====
     private void ajustes() {
+        LinearLayout yo = tarjeta();
+        yo.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
+        formularioRegistro(yo);
+        contenido.addView(yo, margen());
         cuenta();
         LinearLayout perfil = tarjeta();
         File foto = new File(getFilesDir(), "portada.jpg");
@@ -594,10 +628,10 @@ public class MainActivity extends Activity {
     private void cuenta() {
         LinearLayout t = tarjeta();
         t.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
-        t.addView(e.texto(Nube.correo(this) == null ? "Activa tu cuenta" : "Mi cuenta CeroSpam", 17, TEXTO, true));
+        t.addView(e.texto(Nube.correo(this) == null ? "Cuenta para compras" : "Mi cuenta CeroSpam", 17, TEXTO, true));
         String conectado = Nube.correo(this);
         if (conectado == null) {
-            t.addView(e.texto("Con tu número y correo puedes recuperar tus contactos en otro teléfono.", 13, GRIS, false));
+            t.addView(e.texto("Solo la necesitas para recuperar contactos, el grupo familiar y reportar para todos.", 13, GRIS, false));
             EditText numero = campo(t, "Tu número, ej: +56 9 1234 5678", InputType.TYPE_CLASS_PHONE);
             numero.setText(Datos.prefs(this).getString("numero", ""));
             EditText correo = campo(t, "Correo", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);

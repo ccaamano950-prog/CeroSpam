@@ -87,6 +87,42 @@ final class Nube {
         } catch (JSONException x) { throw new IOException("Respuesta no válida"); }
     }
 
+    // ===== SESIÓN ANÓNIMA: solo para registrar y consultar nombres =====
+    static synchronized Sesion anonima(Context c) throws IOException {
+        android.content.SharedPreferences p = Datos.prefs(c);
+        Sesion s = new Sesion();
+        if (System.currentTimeMillis() < p.getLong("anon_vence", 0)) {
+            s.uid = p.getString("anon_uid", "");
+            s.token = p.getString("anon_token", "");
+            return s;
+        }
+        String guardado = p.getString("anon_renovar", "");
+        try {
+            String renovar;
+            if (guardado.isEmpty()) {
+                Respuesta r = pedir("POST", CUENTAS + "signUp?key=" + CLAVE, null, "application/json",
+                        "{\"returnSecureToken\":true}".getBytes(StandardCharsets.UTF_8));
+                if (r.estado >= 400) throw new IOException("Falta activar el acceso Anónimo en Firebase");
+                JSONObject j = new JSONObject(r.texto);
+                s.uid = j.getString("localId");
+                s.token = j.getString("idToken");
+                renovar = j.getString("refreshToken");
+            } else {
+                Respuesta r = pedir("POST", TOKEN, null, "application/x-www-form-urlencoded",
+                        ("grant_type=refresh_token&refresh_token=" + URLEncoder.encode(guardado, "UTF-8"))
+                                .getBytes(StandardCharsets.UTF_8));
+                if (r.estado >= 400) throw new IOException("No se pudo conectar");
+                JSONObject j = new JSONObject(r.texto);
+                s.uid = j.getString("user_id");
+                s.token = j.getString("id_token");
+                renovar = j.getString("refresh_token");
+            }
+            p.edit().putString("anon_renovar", renovar).putString("anon_uid", s.uid).putString("anon_token", s.token)
+                    .putLong("anon_vence", System.currentTimeMillis() + 3_000_000).apply();
+            return s;
+        } catch (JSONException x) { throw new IOException("Respuesta no válida"); }
+    }
+
     // ===== GUARDAR CONTACTOS =====
     /** Escribe las partes con un nombre nuevo y solo al final cambia el índice: nunca queda a medias. */
     static void subir(Context c, byte[] vcf) throws IOException {
