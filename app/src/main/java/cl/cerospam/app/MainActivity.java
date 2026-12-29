@@ -512,16 +512,9 @@ public class MainActivity extends Activity {
 
     // ===== MENSAJES: escribir, revisar y reportar (sin leer tus SMS) =====
     private void mensajes() {
-        LinearLayout nuevo = tarjeta();
-        nuevo.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
-        nuevo.addView(e.texto("Escribir un mensaje", 17, TEXTO, true));
-        EditText para = campo(nuevo, "Número, ej: +56 9 1234 5678", InputType.TYPE_CLASS_PHONE);
-        nuevo.addView(boton("Escribir SMS", () -> escribir(para.getText().toString())), margen());
-        contenido.addView(nuevo, margen());
-
         LinearLayout revisar = tarjeta();
         revisar.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
-        revisar.addView(e.texto("¿Te llegó un mensaje raro?", 17, TEXTO, true));
+        revisar.addView(e.texto("¿Tienes un mensaje sospechoso?", 17, TEXTO, true));
         revisar.addView(e.texto("Pégalo aquí, o compártelo desde otra app hacia CeroSpam.", 13, GRIS, false));
         EditText texto = campo(revisar, "Texto del mensaje", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         texto.setText(borrador);
