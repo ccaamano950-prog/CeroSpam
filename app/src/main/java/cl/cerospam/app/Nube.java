@@ -1,104 +1,195 @@
 package cl.cerospam.app;
 
 import android.content.Context;
+import android.util.Base64;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-// ===== CUENTA Y RESPALDO EN LA NUBE (llamar siempre fuera del hilo principal) =====
+// ===== CUENTA Y RESPALDO EN FIREBASE (llamar siempre fuera del hilo principal) =====
 final class Nube {
     private Nube() {}
-    // La clave "publishable" es pública; las claves secretas viven solo en el servidor
-    private static final String URL_SB = "https://kecbiwiuamgicpzsnizl.supabase.co",
-            CLAVE = "sb_publishable_PT9wprAXdWwJNmiT4bg2nA_bqxmI-Ro";
+    // Datos públicos de la app (google-services.json). Lo que protege los datos son las reglas de Firestore.
+    private static final String CLAVE = "AIzaSyB_4v7rGZrrSkZX_Kr7jIDhwkvmSWhCZgw",
+            CUENTAS = "https://identitytoolkit.googleapis.com/v1/accounts:",
+            TOKEN = "https://securetoken.googleapis.com/v1/token?key=" + CLAVE,
+            DATOS = "https://firestore.googleapis.com/v1/projects/cerospam-1/databases/(default)/documents/usuarios/";
+    private static final int PARTE = 700_000;   // cada documento admite hasta 1 MB
+
+    private static final class Sesion {
+        String uid, token;
+    }
 
     static String correo(Context c) {
-        return Datos.prefs(c).getString("sesion", "").isEmpty() ? null : Datos.prefs(c).getString("correo", "");
+        return Datos.prefs(c).getString("fb_sesion", "").isEmpty() ? null : Datos.prefs(c).getString("fb_correo", "");
     }
 
     static void salir(Context c) {
-        Datos.prefs(c).edit().remove("sesion").remove("correo").apply();
+        Datos.prefs(c).edit().remove("fb_sesion").remove("fb_correo").apply();
     }
 
+    // ===== CREAR CUENTA, ENTRAR Y OLVIDÉ MI CONTRASEÑA =====
     static void crear(String correo, String clave, String numero) throws IOException {
         try {
-            json("/auth/v1/signup", new JSONObject().put("email", correo).put("password", clave)
-                    .put("data", new JSONObject().put("numero", numero)));
-        } catch (JSONException x) { throw new IOException("Datos no válidos"); }
+            JSONObject r = cuenta("signUp", new JSONObject().put("email", correo).put("password", clave)
+                    .put("returnSecureToken", true));
+            String token = r.getString("idToken");
+            cuenta("sendOobCode", new JSONObject().put("requestType", "VERIFY_EMAIL").put("idToken", token));
+        } catch (JSONException x) { throw new IOException("Respuesta no válida"); }
     }
 
     static void olvide(String correo) throws IOException {
-        try { json("/auth/v1/recover", new JSONObject().put("email", correo)); }
+        try { cuenta("sendOobCode", new JSONObject().put("requestType", "PASSWORD_RESET").put("email", correo)); }
         catch (JSONException x) { throw new IOException("Correo no válido"); }
     }
 
     static void entrar(Context c, String correo, String clave) throws IOException {
         try {
-            guardarSesion(c, new JSONObject(json("/auth/v1/token?grant_type=password",
-                    new JSONObject().put("email", correo).put("password", clave))), correo);
+            JSONObject r = cuenta("signInWithPassword", new JSONObject().put("email", correo).put("password", clave)
+                    .put("returnSecureToken", true));
+            String token = r.getString("idToken");
+            JSONObject usuario = cuenta("lookup", new JSONObject().put("idToken", token))
+                    .getJSONArray("users").getJSONObject(0);
+            if (!usuario.optBoolean("emailVerified")) {
+                cuenta("sendOobCode", new JSONObject().put("requestType", "VERIFY_EMAIL").put("idToken", token));
+                throw new IOException("Abre el enlace que te enviamos al correo y vuelve a tocar Entrar");
+            }
+            Datos.prefs(c).edit().putString("fb_sesion", r.getString("refreshToken")).putString("fb_correo", correo).apply();
         } catch (JSONException x) { throw new IOException("Respuesta no válida"); }
     }
 
-    private static void guardarSesion(Context c, JSONObject r, String correo) throws JSONException {
-        Datos.prefs(c).edit().putString("sesion", r.getString("refresh_token")).putString("correo", correo).apply();
-    }
-
-    private static String acceso(Context c) throws IOException {
+    private static Sesion sesion(Context c) throws IOException {
+        String cuerpo = "grant_type=refresh_token&refresh_token="
+                + URLEncoder.encode(Datos.prefs(c).getString("fb_sesion", ""), "UTF-8");
+        Respuesta r = pedir("POST", TOKEN, null, "application/x-www-form-urlencoded",
+                cuerpo.getBytes(StandardCharsets.UTF_8));
+        if (r.estado >= 400) throw new IOException("Cierra sesión y vuelve a entrar");
         try {
-            JSONObject r = new JSONObject(json("/auth/v1/token?grant_type=refresh_token",
-                    new JSONObject().put("refresh_token", Datos.prefs(c).getString("sesion", ""))));
-            guardarSesion(c, r, Datos.prefs(c).getString("correo", ""));
-            return r.getString("access_token");
-        } catch (JSONException x) { throw new IOException("Vuelve a entrar con tu correo"); }
+            JSONObject j = new JSONObject(r.texto);
+            Datos.prefs(c).edit().putString("fb_sesion", j.getString("refresh_token")).apply();
+            Sesion s = new Sesion();
+            s.uid = j.getString("user_id");
+            s.token = j.getString("id_token");
+            return s;
+        } catch (JSONException x) { throw new IOException("Respuesta no válida"); }
     }
 
+    // ===== GUARDAR CONTACTOS =====
+    /** Escribe las partes con un nombre nuevo y solo al final cambia el índice: nunca queda a medias. */
     static void subir(Context c, byte[] vcf) throws IOException {
-        pedir("PUT", "/functions/v1/cerospam", acceso(c), "text/x-vcard", vcf);
+        Sesion s = sesion(c);
+        ByteArrayOutputStream comprimido = new ByteArrayOutputStream();
+        try (GZIPOutputStream z = new GZIPOutputStream(comprimido)) { z.write(vcf); }
+        byte[] datos = comprimido.toByteArray();
+        String base = DATOS + s.uid + "/respaldo/", version = Long.toString(System.currentTimeMillis());
+        JSONObject antes = leerDocumento(base + "indice", s.token);
+        try {
+            int partes = (datos.length + PARTE - 1) / PARTE;
+            for (int i = 0; i < partes; i++) {
+                byte[] trozo = Arrays.copyOfRange(datos, i * PARTE, Math.min(datos.length, (i + 1) * PARTE));
+                escribir(base + version + "_" + i, s.token, new JSONObject().put("datos",
+                        new JSONObject().put("bytesValue", Base64.encodeToString(trozo, Base64.NO_WRAP))));
+            }
+            escribir(base + "indice", s.token, new JSONObject()
+                    .put("version", new JSONObject().put("stringValue", version))
+                    .put("partes", new JSONObject().put("integerValue", Integer.toString(partes)))
+                    .put("numero", new JSONObject().put("stringValue", Datos.prefs(c).getString("numero", ""))));
+            if (antes != null) {   // borra el respaldo anterior
+                String vieja = antes.getJSONObject("version").getString("stringValue");
+                int n = antes.getJSONObject("partes").getInt("integerValue");
+                for (int i = 0; i < n; i++) pedir("DELETE", base + vieja + "_" + i, s.token, null, null);
+            }
+        } catch (JSONException x) { throw new IOException("No se pudo preparar el respaldo"); }
     }
 
+    // ===== RECUPERAR CONTACTOS =====
     static byte[] bajar(Context c) throws IOException {
-        return pedir("GET", "/functions/v1/cerospam", acceso(c), null, null);
+        Sesion s = sesion(c);
+        String base = DATOS + s.uid + "/respaldo/";
+        JSONObject indice = leerDocumento(base + "indice", s.token);
+        if (indice == null) throw new IOException("Todavía no tienes un respaldo guardado");
+        try {
+            String version = indice.getJSONObject("version").getString("stringValue");
+            int partes = indice.getJSONObject("partes").getInt("integerValue");
+            ByteArrayOutputStream comprimido = new ByteArrayOutputStream();
+            for (int i = 0; i < partes; i++) {
+                JSONObject p = leerDocumento(base + version + "_" + i, s.token);
+                if (p == null) throw new IOException("El respaldo está incompleto");
+                comprimido.write(Base64.decode(p.getJSONObject("datos").getString("bytesValue"), Base64.DEFAULT));
+            }
+            return leer(new GZIPInputStream(new ByteArrayInputStream(comprimido.toByteArray())));
+        } catch (JSONException x) { throw new IOException("El respaldo no se pudo leer"); }
     }
 
-    private static String json(String ruta, JSONObject cuerpo) throws IOException {
-        return new String(pedir("POST", ruta, null, "application/json",
-                cuerpo.toString().getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8);
+    // ===== CONEXIÓN =====
+    private static final class Respuesta {
+        int estado;
+        String texto;
     }
 
-    private static byte[] pedir(String metodo, String ruta, String token, String tipo, byte[] cuerpo) throws IOException {
-        HttpURLConnection h = (HttpURLConnection) new URL(URL_SB + ruta).openConnection();
+    private static JSONObject cuenta(String accion, JSONObject cuerpo) throws IOException, JSONException {
+        Respuesta r = pedir("POST", CUENTAS + accion + "?key=" + CLAVE, null, "application/json",
+                cuerpo.toString().getBytes(StandardCharsets.UTF_8));
+        if (r.estado < 400) return new JSONObject(r.texto);
+        String m = r.texto;
+        if (m.contains("EMAIL_EXISTS")) throw new IOException("Ese correo ya tiene cuenta: toca Entrar");
+        if (m.contains("INVALID_LOGIN") || m.contains("INVALID_PASSWORD") || m.contains("EMAIL_NOT_FOUND"))
+            throw new IOException("Correo o contraseña incorrectos");
+        if (m.contains("TOO_MANY")) throw new IOException("Demasiados intentos. Espera un rato");
+        if (m.contains("OPERATION_NOT_ALLOWED") || m.contains("CONFIGURATION_NOT_FOUND"))
+            throw new IOException("Falta activar Correo/contraseña en Firebase");
+        throw new IOException("No se pudo (error " + r.estado + ")");
+    }
+
+    private static JSONObject leerDocumento(String url, String token) throws IOException {
+        Respuesta r = pedir("GET", url, token, null, null);
+        if (r.estado == 404) return null;
+        revisar(r);
+        try { return new JSONObject(r.texto).getJSONObject("fields"); }
+        catch (JSONException x) { throw new IOException("Respuesta no válida"); }
+    }
+
+    private static void escribir(String url, String token, JSONObject campos) throws IOException, JSONException {
+        revisar(pedir("PATCH", url, token, "application/json",
+                new JSONObject().put("fields", campos).toString().getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static void revisar(Respuesta r) throws IOException {
+        if (r.estado == 403) throw new IOException("Faltan las reglas en Firestore");
+        if (r.estado == 404) throw new IOException("Falta crear la base de datos en Firestore");
+        if (r.estado >= 400) throw new IOException("Firebase respondió con error " + r.estado);
+    }
+
+    private static Respuesta pedir(String metodo, String url, String token, String tipo, byte[] cuerpo) throws IOException {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         try {
             h.setConnectTimeout(20000);
             h.setReadTimeout(60000);
             h.setRequestMethod(metodo);
-            h.setRequestProperty("apikey", CLAVE);
             if (token != null) h.setRequestProperty("Authorization", "Bearer " + token);
             if (cuerpo != null) {
                 h.setRequestProperty("Content-Type", tipo);
                 h.setDoOutput(true);
                 try (OutputStream o = h.getOutputStream()) { o.write(cuerpo); }
             }
-            int estado = h.getResponseCode();
-            byte[] datos = leer(estado < 400 ? h.getInputStream() : h.getErrorStream());
-            if (estado >= 400) throw new IOException(motivo(estado, new String(datos, StandardCharsets.UTF_8)));
-            return datos;
+            Respuesta r = new Respuesta();
+            r.estado = h.getResponseCode();
+            r.texto = new String(leer(r.estado < 400 ? h.getInputStream() : h.getErrorStream()), StandardCharsets.UTF_8);
+            return r;
         } finally {
             h.disconnect();
         }
-    }
-
-    private static String motivo(int estado, String r) {
-        if (estado == 429) return "Demasiados intentos. Espera un rato.";
-        if (r.contains("Email not confirmed")) return "Primero abre el enlace que llegó a tu correo.";
-        if (r.contains("Invalid login")) return "Correo o contraseña incorrectos.";
-        if (r.startsWith("{")) return "No se pudo (error " + estado + ").";
-        return r;
     }
 
     private static byte[] leer(InputStream e) throws IOException {
