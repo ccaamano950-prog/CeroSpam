@@ -1,5 +1,10 @@
 package cl.cerospam.app;
 
+import android.view.ViewGroup;
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.AdSize;
+import com.google.android.gms.ads.AdView;
+import com.google.android.gms.ads.MobileAds;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -156,7 +161,29 @@ public class MainActivity extends Activity {
         else if (pestana == 3) ajustes();
         else familia();
         pantalla.addView(centro, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (pestana <= 2) anuncio();
         menu();
+    }
+
+    // ===== ANUNCIOS (de prueba: al tener cuenta de AdMob se cambian los dos ID) =====
+    private static final String ANUNCIO_ID = "ca-app-pub-3940256099942544/6300978111";
+    private AdView publicidad;
+
+    /** Franja pequeña sobre el menú. Nunca en el aviso de llamada entrante. */
+    private void anuncio() {
+        if (publicidad == null) {
+            MobileAds.initialize(this);
+            publicidad = new AdView(this);
+            publicidad.setAdUnitId(ANUNCIO_ID);
+            publicidad.setAdSize(AdSize.BANNER);
+            publicidad.loadAd(new AdRequest.Builder().build());
+        } else if (publicidad.getParent() != null) {
+            ((ViewGroup) publicidad.getParent()).removeView(publicidad);
+        }
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+        p.gravity = Gravity.CENTER_HORIZONTAL;
+        p.setMargins(0, e.dp(4), 0, e.dp(4));
+        pantalla.addView(publicidad, p);
     }
 
     private void encabezado() {
