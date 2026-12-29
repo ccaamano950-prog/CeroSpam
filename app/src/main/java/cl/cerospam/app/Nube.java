@@ -203,6 +203,14 @@ final class Nube {
                 new JSONObject().put("fields", campos).toString().getBytes(StandardCharsets.UTF_8)));
     }
 
+    /** Cambia solo los campos indicados y deja el resto del documento como estaba. */
+    static void escribirSolo(String url, String token, JSONObject campos) throws IOException, JSONException {
+        StringBuilder mascara = new StringBuilder("?currentDocument.exists=true");
+        for (java.util.Iterator<String> i = campos.keys(); i.hasNext(); )
+            mascara.append("&updateMask.fieldPaths=").append(i.next());
+        escribir(url + mascara, token, campos);
+    }
+
     static org.json.JSONArray consultar(String token, JSONObject consulta) throws IOException {
         Respuesta r = pedir("POST", RAIZ.substring(0, RAIZ.length() - 1) + ":runQuery", token, "application/json",
                 consulta.toString().getBytes(StandardCharsets.UTF_8));

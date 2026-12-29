@@ -191,7 +191,7 @@ public class MainActivity extends Activity {
         else if (pestana == 3) ajustes();
         else familia();
         pantalla.addView(centro, new LinearLayout.LayoutParams(-1, 0, 1));
-        if (pestana <= 2) anuncio();
+        if (pestana <= 2 && !Regalo.premium(this)) anuncio();
         menu();
     }
 
@@ -651,13 +651,30 @@ public class MainActivity extends Activity {
     private void planes() {
         titulo("Planes y precios");
         plan("Bloqueo y aviso de llamadas", "Gratis", "Bloquear, reportar y saber quién llama.");
-        plan("Recuperar contactos", "$490 al mes", "O US$0,50. Precio de lanzamiento.");
-        plan("Grupo familiar · 1 a 5", "$990 al mes", "Precio de lanzamiento.");
-        plan("Grupo familiar · 6 a 10", "$1.490 al mes", "Precio de lanzamiento.");
-        plan("Paga por adelantado", "12 a 24 meses", "Al precio de lanzamiento.");
-        plan("Formas de pago", "Mercado Pago", "Tarjeta de crédito o débito. Próximamente.");
-        contenido.addView(e.texto("Oferta por 6 meses desde el lanzamiento (puede extenderse a 12); después vuelve "
-                + "al precio normal. Pesos chilenos. Por ahora no se cobra nada.", 13, GRIS, false));
+        plan("Premium sin anuncios", "$12.000 al año", "O $1.250 al mes. Solo para tu cuenta.");
+        plan("Recuperar contactos", "$490 al mes", "O $3.000 al año. US$0,50 al mes.");
+        plan("Grupo familiar · 1 a 5", "$990 al mes", "O $8.000 al año. Con anuncios.");
+        plan("Grupo familiar · 6 a 10", "$1.490 al mes", "O $12.000 al año. Con anuncios.");
+        plan("Grupo familiar · 11 a 30", "$2.490 al mes", "O $20.000 al año. Con anuncios.");
+        plan("Formas de pago", "Tarjeta", "Crédito o débito. Próximamente.");
+        contenido.addView(boton("Activar código promocional", this::pedirCodigo), margen());
+        contenido.addView(e.texto("Precios de lanzamiento por 6 meses (pueden extenderse a 12). Puedes pagar de 12 a 24 meses "
+                + "por adelantado. Pesos chilenos. Por ahora no se cobra nada.", 13, GRIS, false));
+    }
+
+    // ===== CÓDIGOS DE REGALO =====
+    private void pedirCodigo() {
+        if (Nube.correo(this) == null) { aviso("Primero crea tu cuenta, en Ajustes"); return; }
+        LinearLayout f = e.columna();
+        f.setPadding(e.dp(20), e.dp(8), e.dp(20), 0);
+        EditText codigo = campo(f, "Escribe tu código", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        new AlertDialog.Builder(this).setTitle("Activar código promocional").setView(f)
+                .setPositiveButton("Activar", (d, w) -> {
+                    String c = codigo.getText().toString().trim().toUpperCase().replaceAll("[^A-Z0-9-]", "");
+                    if (c.length() < 6) { aviso("Ese código no es válido"); return; }
+                    enLaNube(() -> Regalo.activar(this, c), "¡Código activado! Sin anuncios por 3 meses");
+                })
+                .setNegativeButton("Cancelar", null).show();
     }
 
     private void plan(String nombre, String precio, String detalle) {

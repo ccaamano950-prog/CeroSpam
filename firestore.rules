@@ -31,6 +31,16 @@ service cloud.firestore {
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
+    // Códigos de regalo: los creas tú en la consola; cada uno se usa una sola vez
+    match /codigos/{codigo} {
+      allow get: if verificado();
+      allow update: if verificado() && !('usadoPor' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usadoPor', 'usadoEn'])
+        && request.resource.data.usadoPor == request.auth.uid
+        && request.resource.data.usadoEn > request.time - duration.value(10, 'm')
+        && request.resource.data.usadoEn < request.time + duration.value(10, 'm');
+    }
+
     // Grupo familiar: su identificador es el del administrador
     match /grupos/{grupo} {
       allow read, write: if yo(grupo);

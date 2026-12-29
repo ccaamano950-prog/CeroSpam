@@ -23,7 +23,7 @@ import org.json.JSONObject;
 // Cada integrante acepta antes de compartir, ve un aviso permanente y puede salir cuando quiera.
 final class Familia {
     private Familia() {}
-    static final int MAXIMO = 10;
+    static final int MAXIMO = 30;
     private static final String LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     static final class Integrante {
