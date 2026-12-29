@@ -77,7 +77,7 @@ final class Aviso {
                     vista = null;
                     dibujar(c, numero, null, registrado, "No está en tus contactos · nombre sin verificar", false);
                 }
-                if (voz != null) { voz.shutdown(); voz = null; }   // repetir() se detiene al ver voz == null
+                if (voz != null) { voz.shutdown(); voz = null; }
                 hablar(c, "Te está llamando " + registrado + ", no está en tus contactos");
             });
         }).start();
@@ -99,13 +99,13 @@ final class Aviso {
         voz = new TextToSpeech(c, estado -> {
             if (estado != TextToSpeech.SUCCESS || voz == null) return;
             voz.setLanguage(new Locale("es", "CL"));
-            repetir(c, frase);
+            repetir(c, frase, voz);
         });
     }
 
     /** Lo repite mientras suena. Se detiene al contestar o cortar (ver Telefono), o al silenciar. */
-    private static void repetir(Context c, String frase) {
-        if (voz == null) return;
+    private static void repetir(Context c, String frase, TextToSpeech propia) {
+        if (voz == null || voz != propia) return;   // se cambió de frase o terminó la llamada
         if (c.getSystemService(AudioManager.class).getRingerMode() != AudioManager.RINGER_MODE_NORMAL) {
             voz.stop();
             return;
@@ -117,7 +117,7 @@ final class Aviso {
                 voz.playSilentUtterance(900, TextToSpeech.QUEUE_ADD, "pausa" + i);
             }
         }
-        HILO.postDelayed(() -> repetir(c, frase), 1000);
+        HILO.postDelayed(() -> repetir(c, frase, propia), 1000);
     }
 
     private static void quitarAhora(Context c) {
