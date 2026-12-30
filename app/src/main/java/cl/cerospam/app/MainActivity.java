@@ -250,7 +250,7 @@ public class MainActivity extends Activity {
         ScrollView s = new ScrollView(this);
         LinearLayout t = e.columna();
         t.setPadding(e.dp(14), e.dp(6), e.dp(14), e.dp(14));
-        hermana(t, R.drawable.app_tube, "Pulsar Tube", "Mira, sube y comparte tus videos", "https://ccaamano950-prog.github.io/pulsar-tube/");
+        hermana(t, R.drawable.app_tube, "Pulsar Tube", "Mira videos y shorts, y crea contenido multimedia", "https://ccaamano950-prog.github.io/pulsar-tube/");
         hermana(t, R.drawable.app_wizzap, "Wizzap", "Mensajería", null);
         hermana(t, R.drawable.app_ai, "PULSAR AI", "Inteligencia artificial", "https://pulsar-ai-jxt6.onrender.com");
         hermana(t, R.drawable.app_tv, "Pulsar TV", "Televisión en vivo", null);
