@@ -44,6 +44,7 @@ final class Perfil {
                 aviso = "Quedaste registrado, pero no se pudo cambiar la foto de un registro anterior.";
         } catch (JSONException x) { throw new IOException("Datos no válidos"); }
         SharedPreferences.Editor e = Datos.prefs(c).edit();
+        if (!Datos.prefs(c).getBoolean("hermanas_vistas", false)) e.putBoolean("hermanas", true);
         e.putBoolean("perfil", true).putString("numero", numero).putString("nombre", nombre).apply();
         return aviso;
     }

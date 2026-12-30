@@ -233,10 +233,71 @@ public class MainActivity extends Activity {
                 .replaceAll("\\p{M}", "");
     }
 
+    // ===== APPS HERMANAS: se muestran una sola vez, al registrarse =====
+    private void hermanas() {
+        LinearLayout barra = e.columna();
+        barra.setBackgroundColor(AZUL);
+        barra.setPadding(e.dp(20), e.dp(26), e.dp(20), e.dp(18));
+        TextView titulo = e.texto("¡Ya estás registrado!", 22, Color.WHITE, true);
+        titulo.setGravity(Gravity.CENTER);
+        barra.addView(titulo);
+        TextView sub = e.texto("Te invitamos a conocer estas apps hermanas que te pueden interesar", 14, Color.WHITE, false);
+        sub.setGravity(Gravity.CENTER);
+        sub.setPadding(0, e.dp(6), 0, 0);
+        barra.addView(sub);
+        pantalla.addView(barra, new LinearLayout.LayoutParams(-1, -2));
+
+        ScrollView s = new ScrollView(this);
+        LinearLayout t = e.columna();
+        t.setPadding(e.dp(14), e.dp(6), e.dp(14), e.dp(14));
+        hermana(t, R.drawable.app_tube, "Pulsar Tube", "Plataforma de videos", "https://ccaamano950-prog.github.io/pulsar-tube/");
+        hermana(t, R.drawable.app_wizzap, "Wizzap", "Mensajería", null);
+        hermana(t, R.drawable.app_ai, "PULSAR AI", "Inteligencia artificial", "https://pulsar-ai-jxt6.onrender.com");
+        hermana(t, R.drawable.app_tv, "Pulsar TV", "Televisión en vivo", null);
+        s.addView(t);
+        pantalla.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        Button seguir = boton("Continuar a CeroSpam", () -> {
+            Datos.prefs(this).edit().putBoolean("hermanas", false).putBoolean("hermanas_vistas", true).apply();
+            dibujar();
+        });
+        seguir.setBackground(e.redondo(AZUL, 10));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(e.dp(14), e.dp(6), e.dp(14), e.dp(14));
+        pantalla.addView(seguir, p);
+    }
+
+    /** Sin enlace todavía, el botón dice "Pronto" y no se puede tocar. */
+    private void hermana(LinearLayout donde, int logo, String nombre, String que, String enlace) {
+        LinearLayout f = tarjeta();
+        f.setOrientation(LinearLayout.HORIZONTAL);
+        f.setGravity(Gravity.CENTER_VERTICAL);
+        f.setPadding(e.dp(12), e.dp(16), e.dp(12), e.dp(16));
+        ImageView i = new ImageView(this);
+        i.setImageResource(logo);
+        i.setBackground(e.redondo(Color.WHITE, 14));
+        i.setClipToOutline(true);
+        f.addView(i, new LinearLayout.LayoutParams(e.dp(60), e.dp(60)));
+        LinearLayout textos = e.columna();
+        textos.setPadding(e.dp(12), 0, e.dp(8), 0);
+        textos.addView(e.texto(nombre, 18, TEXTO, true));
+        textos.addView(e.texto(que, 13, GRIS, false));
+        f.addView(textos, e.parte());
+        Button b = boton(enlace == null ? "Pronto" : "Abrir",
+                () -> abrir(new Intent(Intent.ACTION_VIEW, Uri.parse(enlace))));
+        if (enlace == null) {
+            b.setEnabled(false);
+            b.setBackground(e.redondo(0xFF9AA8B4, 8));
+        }
+        f.addView(b, new LinearLayout.LayoutParams(e.dp(84), -2));
+        donde.addView(f, margen());
+    }
+
     // ===== PANTALLA PRINCIPAL =====
     private void dibujar() {
         pantalla.removeAllViews();
         if (!Perfil.registrado(this) && !Datos.prefs(this).getBoolean("sin_registro", false)) { registro(); return; }
+        if (Datos.prefs(this).getBoolean("hermanas", false)) { hermanas(); return; }
         if (detalle != null) { ficha(); return; }
         encabezado();
         FrameLayout centro = new FrameLayout(this);
