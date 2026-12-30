@@ -6,7 +6,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.media.AudioManager;
@@ -19,11 +18,8 @@ import android.speech.tts.TextToSpeech;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import java.io.File;
 import java.util.Locale;
 
 /** Muestra y dice quién está llamando, encima de la pantalla de llamada. */
@@ -52,33 +48,37 @@ final class Aviso {
             String frase = nombre != null ? "Te está llamando " + nombre
                     : sospechoso ? "Te está llamando posible spam, te sugiero bloquearlo"
                     : "Te está llamando un número desconocido";
-            if (Settings.canDrawOverlays(c)) dibujar(c, numero, nombre, titulo, null, sospechoso);
+            if (Settings.canDrawOverlays(c)) dibujar(c, numero, nombre, titulo, null, sospechoso, null);
             HILO.postDelayed(() -> quitarAhora(c), 90000);   // por si el teléfono no avisa que terminó
             if (nombre != null || sospechoso || numero.isEmpty()) hablar(c, frase);
-            else buscarNombre(c, numero, frase);
+            if (!sospechoso && !numero.isEmpty()) buscarPerfil(c, numero, nombre, frase);
         });
     }
 
-    /** No está en mis contactos: busca si se registró en CeroSpam. Espera como máximo 2,5 segundos para hablar. */
-    private static void buscarNombre(Context c, String numero, String frase) {
+    /** Busca la foto (y el nombre) con que se registró en CeroSpam. */
+    private static void buscarPerfil(Context c, String numero, String contacto, String frase) {
         int esta = llamada;
         Runnable sinNombre = () -> hablar(c, frase);
-        HILO.postDelayed(sinNombre, 2500);
+        // Si no está en mis contactos, espera como máximo 2,5 segundos antes de hablar
+        if (contacto == null) HILO.postDelayed(sinNombre, 2500);
         new Thread(() -> {
-            String registrado;
-            try { registrado = Perfil.buscar(c, numero); }
+            String[] perfil;
+            try { perfil = Perfil.buscar(c, numero); }
             catch (Exception x) { return; }
-            if (registrado == null) return;
+            if (perfil == null) return;
+            Bitmap foto = Foto.leer(perfil[1]);
             HILO.post(() -> {
                 if (esta != llamada) return;   // ya contestaste o cortaron
-                HILO.removeCallbacks(sinNombre);
-                if (vista != null) {
+                if (vista != null && (contacto == null || foto != null)) {
                     c.getSystemService(WindowManager.class).removeView(vista);
                     vista = null;
-                    dibujar(c, numero, null, registrado, "No está en tus contactos · nombre sin verificar", false);
+                    if (contacto != null) dibujar(c, numero, contacto, contacto, null, false, foto);
+                    else dibujar(c, numero, null, perfil[0], "No está en tus contactos · sin verificar", false, foto);
                 }
+                if (contacto != null) return;
+                HILO.removeCallbacks(sinNombre);
                 if (voz != null) { voz.shutdown(); voz = null; }
-                hablar(c, "Te está llamando " + registrado + ", no está en tus contactos");
+                hablar(c, "Te está llamando " + perfil[0] + ", no está en tus contactos");
             });
         }).start();
     }
@@ -130,9 +130,9 @@ final class Aviso {
         }
     }
 
-    // ===== TARJETA DE LLAMADA: tu foto de portada, quién llama y botones =====
+    // ===== TARJETA DE LLAMADA: foto de quien llama, nombre y botones =====
     private static void dibujar(Context c, String numero, String nombre, String titulo, String nota,
-                                boolean sospechoso) {
+                                boolean sospechoso, Bitmap foto) {
         Estilo e = new Estilo(c);
         LinearLayout tarjeta = e.columna();
         tarjeta.setBackground(e.redondo(Color.WHITE, 28));
@@ -142,26 +142,17 @@ final class Aviso {
         arriba.setGravity(Gravity.CENTER_HORIZONTAL);
         arriba.setPadding(e.dp(20), e.dp(16), e.dp(20), e.dp(18));
         int c1 = sospechoso ? Estilo.ROJO : Estilo.VERDE, c2 = sospechoso ? 0xFF6E1414 : Estilo.NOCHE;
-        File foto = new File(c.getFilesDir(), "portada.jpg");
-        Bitmap portada = foto.exists() ? BitmapFactory.decodeFile(foto.getPath()) : null;
-        FrameLayout cabeza = new FrameLayout(c);
-        if (portada != null) {
-            ImageView fondo = new ImageView(c);
-            fondo.setImageBitmap(portada);
-            fondo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            cabeza.addView(fondo, new FrameLayout.LayoutParams(-1, -1));
-            arriba.setBackground(e.degradado(c1 & 0x55FFFFFF, c2 & 0xEEFFFFFF, 0));   // velo para leer el nombre
-        } else arriba.setBackground(e.degradado(c1, c2, 0));
+        arriba.setBackground(e.degradado(c1, c2, 0));
 
         arriba.addView(e.texto("CeroSpam · llamada entrante", 13, 0xDDFFFFFF, false));
-        arriba.addView(e.avatar(nombre, sospechoso, 76), e.caja(76, 76, 10));
+        if (foto != null) arriba.addView(Foto.circulo(c, e, foto, 104), e.caja(104, 104, 10));
+        else arriba.addView(e.avatar(nombre, sospechoso, 76), e.caja(76, 76, 10));
         TextView t = e.texto(titulo, 28, Color.WHITE, true);
         t.setGravity(Gravity.CENTER);
         arriba.addView(t);
         if (!numero.isEmpty()) arriba.addView(e.texto(numero, 16, 0xDDFFFFFF, false));
         if (nota != null) arriba.addView(e.texto(nota, 13, 0xDDFFFFFF, false));
-        cabeza.addView(arriba, new FrameLayout.LayoutParams(-1, -2));
-        tarjeta.addView(cabeza, new LinearLayout.LayoutParams(-1, -2));
+        tarjeta.addView(arriba, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout fila = new LinearLayout(c);
         fila.setPadding(e.dp(8), e.dp(12), e.dp(8), e.dp(12));

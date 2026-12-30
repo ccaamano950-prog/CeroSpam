@@ -38,6 +38,7 @@ final class Cuenta {
             try { Nube.borrarUsuario(Nube.anonima(c).token); } catch (IOException x) { /* queda vacía */ }
         }
         Datos.prefs(c).edit().clear().apply();
+        Foto.archivo(c).delete();
         c.getSystemService(NotificationManager.class).cancel(1);
         return nombreBorrado;
     }

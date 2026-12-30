@@ -8,7 +8,6 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -97,14 +96,20 @@ final class Datos {
         }).start();
     }
 
-    private static final Map<String, String> CODIGOS = Map.of(
-        "cl", "+56", "ar", "+54", "pe", "+51", "co", "+57", "mx", "+52",
-        "br", "+55", "es", "+34", "fr", "+33", "in", "+91", "us", "+1");
+    /** País elegido por la persona; si no eligió, el de la red, el chip o el idioma del teléfono. */
+    static String pais(Context c) {
+        String elegido = prefs(c).getString("pais", "");
+        if (Paises.codigo(elegido) != null && !elegido.isEmpty()) return elegido;
+        TelephonyManager t = c.getSystemService(TelephonyManager.class);
+        String[] posibles = {t == null ? "" : t.getNetworkCountryIso(), t == null ? "" : t.getSimCountryIso(),
+                Locale.getDefault().getCountry()};
+        for (String iso : posibles)
+            if (iso != null && iso.length() == 2 && Paises.codigo(iso) != null) return iso.toUpperCase(Locale.ROOT);
+        return "CL";
+    }
 
     static String codigoPais(Context c) {
-        TelephonyManager t = c.getSystemService(TelephonyManager.class);
-        String iso = t == null ? "" : t.getNetworkCountryIso().toLowerCase(Locale.ROOT);
-        return CODIGOS.getOrDefault(iso, "+56");
+        return Paises.codigo(pais(c));
     }
 
     static synchronized void anotar(Context c, String que) {
