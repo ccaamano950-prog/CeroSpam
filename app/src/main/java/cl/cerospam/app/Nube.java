@@ -38,7 +38,8 @@ final class Nube {
     }
 
     static void salir(Context c) {
-        Datos.prefs(c).edit().remove("fb_sesion").remove("fb_correo").apply();
+        Datos.prefs(c).edit().remove("fb_sesion").remove("fb_correo")
+                .remove("fb_restaurado").remove("moderador").remove("comunidad_fecha").apply();
     }
 
     // ===== CREAR CUENTA, ENTRAR Y OLVIDÉ MI CONTRASEÑA =====

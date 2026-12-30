@@ -18,6 +18,7 @@ final class Cuenta {
             if (Familia.miGrupo(c) != null) Familia.eliminar(c);
             for (String n : new HashSet<>(Datos.reportados(c))) Comunidad.retirar(c, n);
             Nube.Sesion yo = Nube.sesion(c);
+            Nube.borrar(Nube.RAIZ + "usuarios/" + yo.uid + "/datos/bloqueos", yo.token);
             String base = Nube.RAIZ + "usuarios/" + yo.uid + "/respaldo/";
             JSONObject indice = Nube.leerDocumento(base + "indice", yo.token);
             if (indice != null) {

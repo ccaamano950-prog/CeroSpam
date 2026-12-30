@@ -47,9 +47,52 @@ final class Datos {
     }
 
     static boolean bloqueado(Context c, String numero, boolean esContacto) {
+        if (deFamilia(c, numero)) return true;   // lo bloqueó el administrador del grupo
+        if (!permitido(c, numero) && conjunto(c, "automaticos").contains(norma(c, numero))) return true;
         if (!esContacto && !permitido(c, numero) && Comunidad.numeros(c).contains(norma(c, numero))) return true;
         return Reglas.bloqueado(numero, codigoPais(c), esContacto, prefs(c).getBoolean("extranjeros", false),
                 conjunto(c, "permitidos"), reportados(c), prefijos(c));
+    }
+
+    static boolean deFamilia(Context c, String numero) {
+        return conjunto(c, "familia_bloqueados").contains(norma(c, numero));
+    }
+
+    static Set<String> familiaBloqueados(Context c) {
+        return conjunto(c, "familia_bloqueados");
+    }
+
+    /** Lo que bloqueaste tú (sin los prefijos que vienen de fábrica). */
+    static Set<String> propios(Context c) {
+        Set<String> s = prefijos(c);
+        s.removeAll(Arrays.asList(Reglas.DE_FABRICA));
+        return s;
+    }
+
+    /** Spam bloqueado solo por reglas automáticas: se bloquea pero no se muestra. */
+    static boolean oculto(Context c, String numero, boolean esContacto) {
+        String n = norma(c, numero);
+        if (!bloqueado(c, numero, esContacto) || propios(c).contains(n) || reportados(c).contains(n)
+                || deFamilia(c, numero)) return false;
+        return conjunto(c, "automaticos").contains(n) || Comunidad.numeros(c).contains(n)
+                || Reglas.coincide(n, codigoPais(c), Arrays.asList(Reglas.DE_FABRICA));
+    }
+
+    /** Remitente de SMS que no es un celular del país: se bloquea en este teléfono, sin preguntar. */
+    static void bloquearAutomatico(Context c, String numero) {
+        String n = norma(c, numero);
+        Set<String> a = conjunto(c, "automaticos"), si = conjunto(c, "permitidos");
+        a.add(n);
+        si.remove(n);
+        prefs(c).edit().putStringSet("automaticos", a).putStringSet("permitidos", si).apply();
+        anotar(c, "Bloqueado automáticamente " + n);
+        cambio(c);
+    }
+
+    /** Hay bloqueos nuevos que respaldar en la cuenta. */
+    private static void cambio(Context c) {
+        prefs(c).edit().putBoolean("bloqueos_sucios", true).apply();
+        Comunidad.enSegundoPlano(c);
     }
 
     static boolean permitido(Context c, String numero) {
@@ -70,6 +113,7 @@ final class Datos {
         guardarPrefijos(c, set);
         prefs(c).edit().putStringSet("permitidos", si).apply();
         anotar(c, "Bloqueaste " + n);
+        cambio(c);
     }
 
     /** Tu reporte bloquea el número de forma permanente (hasta que tú lo desbloquees). */
@@ -80,6 +124,7 @@ final class Datos {
         r.add(n);
         prefs(c).edit().putStringSet("reportados", r).putString("motivo_" + n, motivo).apply();
         anotar(c, "Reportaste " + n + " (" + motivo + ")");
+        cambio(c);
     }
 
     static void desbloquear(Context c, String numero) {
@@ -89,7 +134,11 @@ final class Datos {
         r.remove(n);
         si.add(n);
         guardarPrefijos(c, set);
-        prefs(c).edit().putStringSet("reportados", r).putStringSet("permitidos", si).remove("motivo_" + n).apply();
+        Set<String> a = conjunto(c, "automaticos");
+        a.remove(n);
+        prefs(c).edit().putStringSet("reportados", r).putStringSet("permitidos", si).putStringSet("automaticos", a)
+                .remove("motivo_" + n).apply();
+        cambio(c);
         anotar(c, "Desbloqueaste " + n);
         new Thread(() -> {
             try { Comunidad.retirar(c.getApplicationContext(), n); } catch (Exception x) { /* sin conexión */ }

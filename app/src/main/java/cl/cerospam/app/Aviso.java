@@ -48,7 +48,8 @@ final class Aviso {
             String frase = nombre != null ? "Te está llamando " + nombre
                     : sospechoso ? "Te está llamando posible spam, te sugiero bloquearlo"
                     : "Te está llamando un número desconocido";
-            if (Settings.canDrawOverlays(c)) dibujar(c, numero, nombre, titulo, null, sospechoso, null);
+            if (Settings.canDrawOverlays(c)) dibujar(c, numero, nombre, titulo, nombre == null && !sospechoso && !numero.isEmpty()
+                    ? "No está en tus contactos · sin verificar" : null, sospechoso, null);
             HILO.postDelayed(() -> quitarAhora(c), 90000);   // por si el teléfono no avisa que terminó
             if (nombre != null || sospechoso || numero.isEmpty()) hablar(c, frase);
             if (!sospechoso && !numero.isEmpty()) buscarPerfil(c, numero, nombre, frase);

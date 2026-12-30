@@ -28,6 +28,7 @@ final class Familia {
 
     static final class Integrante {
         String uid, nombre, numero, llamadas;
+        java.util.Set<String> bloqueados;   // los que el administrador bloqueó en ese teléfono
     }
 
     static final class Invitacion {
@@ -93,9 +94,29 @@ final class Familia {
             m.nombre = s(f, "nombre");
             m.numero = s(f, "numero");
             m.llamadas = s(f, "llamadas");
+            m.bloqueados = conjunto(s(f, "bloqueados"));
             lista.add(m);
         }
         return lista;
+    }
+
+    private static java.util.Set<String> conjunto(String json) {
+        java.util.Set<String> s = new java.util.TreeSet<>();
+        try {
+            JSONArray a = new JSONArray(json.isEmpty() ? "[]" : json);
+            for (int i = 0; i < a.length(); i++) s.add(a.getString(i));
+        } catch (JSONException x) { /* lista vacía */ }
+        return s;
+    }
+
+    /** El administrador bloquea o desbloquea números en el teléfono de un integrante. */
+    static void bloquearEn(Context c, Integrante m, java.util.Set<String> numeros) throws IOException {
+        Nube.Sesion yo = Nube.sesion(c);
+        try {
+            if (!Nube.actualizar(grupos(yo.uid) + "/miembros/" + m.uid, yo.token, "bloqueados",
+                    s(new JSONArray(numeros).toString())))
+                throw new IOException("Faltan las reglas nuevas en Firestore, o ya no está en el grupo");
+        } catch (JSONException x) { throw new IOException("No se pudo guardar"); }
     }
 
     static void quitar(Context c, String uid) throws IOException {
@@ -143,7 +164,8 @@ final class Familia {
     }
 
     private static void olvidar(Context c) {
-        Datos.prefs(c).edit().remove("fam_grupo").remove("fam_nombre").remove("fam_desde").apply();
+        Datos.prefs(c).edit().remove("fam_grupo").remove("fam_nombre").remove("fam_desde")
+                .remove("familia_bloqueados").apply();
         c.getSystemService(NotificationManager.class).cancel(1);
     }
 
@@ -168,7 +190,10 @@ final class Familia {
         try {
             boolean sigo = Nube.actualizar(grupos(Datos.prefs(c).getString("fam_grupo", "")) + "/miembros/" + yo.uid,
                     yo.token, "llamadas", s(llamadas.toString()));
-            if (!sigo) olvidar(c);   // el administrador me quitó
+            if (!sigo) { olvidar(c); return; }   // el administrador me quitó
+            JSONObject mio = Nube.leerDocumento(grupos(Datos.prefs(c).getString("fam_grupo", "")) + "/miembros/" + yo.uid,
+                    yo.token);
+            if (mio != null) Datos.prefs(c).edit().putStringSet("familia_bloqueados", conjunto(s(mio, "bloqueados"))).apply();
         } catch (JSONException x) { throw new IOException("No se pudo compartir"); }
     }
 

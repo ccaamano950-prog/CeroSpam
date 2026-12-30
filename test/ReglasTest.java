@@ -16,6 +16,26 @@ public class ReglasTest {
         ok(cl.cerospam.app.Reglas.bloqueado("912345678", "+56", true, false, no, uno, p), "mi reporte bloquea siempre");
         ok(!cl.cerospam.app.Reglas.bloqueado("+56600123456", "+56", false, false, Set.of("+56600123456"), no, p), "desbloqueado manda");
         ok(!cl.cerospam.app.Reglas.bloqueado("+56912345678", "+56", false, false, no, no, p), "desconocido normal");
+        var R = "+56";
+        ok(cl.cerospam.app.Reglas.normalizar("+244+56948825000", R).equals("+56948825000"), "sin doble prefijo");
+        ok(cl.cerospam.app.Reglas.normalizar("56948825000", R).equals("+56948825000"), "sin el +");
+        ok(cl.cerospam.app.Reglas.fijarPrefijo("+56", "+5", R).equals("+5"), "cambiar de país");
+        ok(cl.cerospam.app.Reglas.fijarPrefijo("+56", "56", R).equals("+56"), "el + no se borra");
+        ok(cl.cerospam.app.Reglas.fijarPrefijo("+56", "", R).equals("+56"), "campo vacío");
+        ok(cl.cerospam.app.Reglas.fijarPrefijo("+56", "912345678", R).equals("+56912345678"), "reescrito");
+        ok(cl.cerospam.app.Reglas.fijarPrefijo("+56", "+56+244", R).equals("+244"), "pegado encima");
+        ok(cl.cerospam.app.Reglas.remitenteSpam("200032", R), "número corto");
+        ok(cl.cerospam.app.Reglas.remitenteSpam("+5623332267", R), "fijo");
+        ok(cl.cerospam.app.Reglas.remitenteSpam("+5491112345678", R), "extranjero sms");
+        ok(!cl.cerospam.app.Reglas.remitenteSpam("+56 9 4882 5000", R), "celular");
+        ok(!cl.cerospam.app.Reglas.remitenteSpam("912345678", R), "celular sin código");
+        ok(!cl.cerospam.app.Reglas.remitenteSpam("MiBanco", R), "nombre");
+        ok(cl.cerospam.app.Paises.deNumero("+56912345678", "US").equals("CL"), "bandera Chile");
+        ok(cl.cerospam.app.Paises.deNumero("+244900000000", "CL").equals("AO"), "bandera Angola");
+        ok(cl.cerospam.app.Paises.deNumero("+12025550100", "CL").equals("US"), "+1");
+        ok(cl.cerospam.app.Paises.deNumero("+12025550100", "CA").equals("CA"), "+1 respeta");
+        ok(cl.cerospam.app.Paises.deNumero("+", "CL") == null, "solo +");
+        ok(cl.cerospam.app.Reglas.textoSospechoso("Se acreditaron $420.386. Retira https://bit.ly/x"), "estafa saldo");
         System.out.println("PRUEBAS OK");
     }
 }

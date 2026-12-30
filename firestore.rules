@@ -13,7 +13,21 @@ service cloud.firestore {
       return !n.lower().matches('.*(banco|bank|santander|scotiabank|falabella|bbva|mastercard|mercado ?pago|carabineros|polic[ií]a|tesorer[ií]a|registro ?civil|fonasa|isapre|municipalidad|ministerio|gobierno|servipag|correos ?chile|chileatiende|movistar|soporte|seguridad).*');
     }
 
-    // Contactos: cada persona ve solo los suyos
+    // Moderador: se crea a mano en la consola (ID = su correo). Nadie puede crearlo desde la app
+    function moderador() {
+      return verificado() && exists(/databases/$(database)/documents/moderadores/$(request.auth.token.email));
+    }
+    match /moderadores/{correo} {
+      allow get: if verificado() && request.auth.token.email == correo;
+    }
+
+    // Números bloqueados para todos por el moderador
+    match /fijos/{numero} {
+      allow read: if verificado();
+      allow write: if moderador();
+    }
+
+    // Contactos y bloqueos propios: cada persona ve solo los suyos
     match /usuarios/{uid}/{documento=**} {
       allow read, write: if yo(uid);
     }
@@ -56,9 +70,11 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/invitaciones/$(request.resource.data.codigo)).data.grupo == grupo
           && get(/databases/$(database)/documents/invitaciones/$(request.resource.data.codigo)).data.numero == request.resource.data.numero
           && get(/databases/$(database)/documents/invitaciones/$(request.resource.data.codigo)).data.vence > request.time;
-        // Cada integrante solo actualiza su propio registro de llamadas
-        allow update: if yo(uid)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['llamadas']);
+        // El integrante solo actualiza sus llamadas; el administrador, solo los números bloqueados
+        allow update: if (yo(uid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['llamadas']))
+          || (yo(grupo)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bloqueados']));
       }
     }
 

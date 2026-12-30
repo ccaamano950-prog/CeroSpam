@@ -22,6 +22,8 @@ public class Llamadas extends CallScreeningService {
             sospechoso = nombre == null && !numero.isEmpty() && Reglas.esExtranjero(numero, pais);
             if (bloquear) {
                 r.setDisallowCall(true).setRejectCall(true).setSkipNotification(true);
+                Datos.prefs(this).edit().putInt("total_bloqueadas",
+                        Datos.prefs(this).getInt("total_bloqueadas", 0) + 1).apply();
                 Datos.anotar(this, "Llamada " + (numero.isEmpty() ? "de número oculto" : numero));
             } else avisar = true;
         }

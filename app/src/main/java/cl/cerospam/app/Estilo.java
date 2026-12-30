@@ -15,7 +15,7 @@ import android.widget.TextView;
 // ===== COLORES Y PIEZAS DEL DISEÑO (las usan la app y el aviso de llamada) =====
 final class Estilo {
     static final int VERDE = 0xFF0B8F5A, NOCHE = 0xFF0A2447, TEXTO = 0xFF152028, GRIS = 0xFF647480,
-            SUAVE = 0xFFF1F4F6, AZUL = 0xFF14385C, CELESTE = 0xFF2185B8, FONDO = 0xFFF6F8FA, ROJO = 0xFFD93636;
+            SUAVE = 0xFFF1F4F6, AZUL = 0xFF14385C, CELESTE = 0xFF2185B8, FONDO = 0xFFF3F7F5, ROJO = 0xFFE5484D;
     private static final int[] TONOS = {0xFF0B8F5A, 0xFF1D5FA8, 0xFF6B4BB8, 0xFF0E7C86, 0xFFB0562B, 0xFFA8386B};
 
     private final Context c;

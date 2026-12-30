@@ -16,6 +16,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.ImageDecoder;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -57,7 +58,7 @@ public class MainActivity extends Activity {
     private String borradorNombre, borradorNumero;
     private FrameLayout circuloFoto;
     private List<Familia.Integrante> integrantes = new ArrayList<>();
-    private boolean familiaCargada;
+    private boolean familiaCargada, conCodigo;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -158,8 +159,6 @@ public class MainActivity extends Activity {
         t.addView(e.texto("Registra tu número", 22, TEXTO, true));
         circuloFoto = new FrameLayout(this);
         circuloFoto.setContentDescription("Subir tu foto");
-        circuloFoto.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 8));
         LinearLayout.LayoutParams centrado = e.caja(104, 104, 10);
         centrado.gravity = Gravity.CENTER_HORIZONTAL;
         t.addView(circuloFoto, centrado);
@@ -169,15 +168,23 @@ public class MainActivity extends Activity {
         t.addView(pie, new LinearLayout.LayoutParams(-1, -2));
         EditText nombre = campo(t, "Tu nombre", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         nombre.setText(borradorNombre != null ? borradorNombre : Datos.prefs(this).getString("nombre", ""));
-        TextView pais = e.texto(etiquetaPais(Datos.pais(this)) + "   ▾", 17, TEXTO, false);
-        pais.setPadding(e.dp(6), e.dp(14), e.dp(6), e.dp(14));
-        t.addView(pais);
-        EditText numero = campo(t, "Tu número", InputType.TYPE_CLASS_PHONE);
-        numero.setText(borradorNumero != null ? borradorNumero : Datos.prefs(this).getString("numero", ""));
-        pais.setOnClickListener(v -> {
-            borradorNombre = nombre.getText().toString();
+        // La bandera sigue al prefijo escrito; no abre ninguna lista
+        LinearLayout linea = new LinearLayout(this);
+        linea.setGravity(Gravity.CENTER_VERTICAL);
+        TextView bandera = e.texto("", 26, TEXTO, false);
+        bandera.setPadding(e.dp(4), 0, e.dp(10), 0);
+        linea.addView(bandera);
+        EditText numero = new EditText(this);
+        numero.setHint("Tu número");
+        numero.setInputType(InputType.TYPE_CLASS_PHONE);
+        linea.addView(numero, e.parte());
+        t.addView(linea);
+        prefijoFijo(numero, bandera, borradorNumero != null ? borradorNumero : Datos.prefs(this).getString("numero", ""));
+        circuloFoto.setOnClickListener(v -> {
+            borradorNombre = nombre.getText().toString();   // la pantalla se redibuja al volver de la galería
             borradorNumero = numero.getText().toString();
-            elegirPais();
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 8);
         });
         t.addView(boton("Registrar", () -> {
             String n = nombre.getText().toString().trim();
@@ -187,6 +194,8 @@ public class MainActivity extends Activity {
                 return;
             }
             borradorNombre = borradorNumero = null;
+            String iso = Paises.deNumero(num, Datos.pais(this));
+            if (iso != null) Datos.prefs(this).edit().putString("pais", iso).apply();
             enLaNube(() -> {
                 String falta = Perfil.registrar(this, num, n);
                 if (falta != null) runOnUiThread(() -> explicar("Tu foto", falta));
@@ -195,48 +204,37 @@ public class MainActivity extends Activity {
         t.addView(e.texto("Tu nombre y tu foto los verá quien reciba tu llamada. No necesitas correo.", 13, GRIS, false));
     }
 
-    private String etiquetaPais(String iso) {
-        return Paises.bandera(iso) + "  " + Paises.nombre(iso) + " " + Paises.codigo(iso);
-    }
-
-    /** Lista de todos los países; se puede escribir para buscar. */
-    private void elegirPais() {
-        List<String> isos = Paises.todos(), textos = new ArrayList<>();
-        for (String iso : isos) textos.add(etiquetaPais(iso));
-        LinearLayout f = e.columna();
-        f.setPadding(e.dp(16), 0, e.dp(16), 0);
-        EditText buscar = campo(f, "Buscar país o código", InputType.TYPE_CLASS_TEXT);
-        ListView lv = new ListView(this);
-        ArrayAdapter<String> a = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<>(textos));
-        lv.setAdapter(a);
-        f.addView(lv, new LinearLayout.LayoutParams(-1, e.dp(360)));
-        AlertDialog d = new AlertDialog.Builder(this).setTitle("Elige tu país").setView(f)
-                .setNegativeButton("Cancelar", null).show();
-        buscar.addTextChangedListener(new TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int x, int y, int z) {}
+    /** El campo siempre empieza con + y el código del país; nunca quedan dos prefijos. */
+    private void prefijoFijo(EditText campo, TextView bandera, String inicial) {
+        String codigo = Datos.codigoPais(this);
+        campo.addTextChangedListener(new TextWatcher() {
+            private String antes = codigo;
+            private boolean cambiando;
+            public void beforeTextChanged(CharSequence s, int x, int y, int z) {
+                if (!cambiando) antes = s.toString().replaceAll("[^0-9+]", "");
+            }
             public void onTextChanged(CharSequence s, int x, int y, int z) {}
             public void afterTextChanged(Editable s) {
-                String q = sinTildes(s.toString());
-                a.clear();
-                for (String t : textos) if (sinTildes(t).contains(q)) a.add(t);
+                if (cambiando) return;
+                String fijo = Reglas.fijarPrefijo(antes, s.toString(), codigo);
+                if (!fijo.equals(s.toString().replaceAll("[^0-9+]", ""))) {
+                    cambiando = true;
+                    campo.setText(fijo);
+                    campo.setSelection(campo.length());
+                    cambiando = false;
+                }
+                String iso = Paises.deNumero(fijo, Datos.pais(MainActivity.this));
+                bandera.setText(iso == null ? "🌐" : Paises.bandera(iso));
             }
         });
-        lv.setOnItemClickListener((p, v, i, id) -> {
-            Datos.prefs(this).edit().putString("pais", isos.get(textos.indexOf(a.getItem(i)))).apply();
-            d.dismiss();
-            dibujar();
-        });
-    }
-
-    private static String sinTildes(String s) {
-        return java.text.Normalizer.normalize(s.toLowerCase(Locale.ROOT), java.text.Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "");
+        campo.setText(inicial.isEmpty() ? codigo : Reglas.normalizar(inicial, codigo));
+        campo.setSelection(campo.length());
     }
 
     // ===== APPS HERMANAS: se muestran una sola vez, al registrarse =====
     private void hermanas() {
         LinearLayout barra = e.columna();
-        barra.setBackgroundColor(AZUL);
+        barra.setBackground(cabecera(VERDE, NOCHE));
         barra.setPadding(e.dp(20), e.dp(26), e.dp(20), e.dp(18));
         TextView titulo = e.texto("¡Ya estás registrado!", 22, Color.WHITE, true);
         titulo.setGravity(Gravity.CENTER);
@@ -261,7 +259,7 @@ public class MainActivity extends Activity {
             Datos.prefs(this).edit().putBoolean("hermanas", false).putBoolean("hermanas_vistas", true).apply();
             dibujar();
         });
-        seguir.setBackground(e.redondo(AZUL, 10));
+        seguir.setBackground(e.redondo(VERDE, 14));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.setMargins(e.dp(14), e.dp(6), e.dp(14), e.dp(14));
         pantalla.addView(seguir, p);
@@ -287,7 +285,7 @@ public class MainActivity extends Activity {
                 () -> abrir(new Intent(Intent.ACTION_VIEW, Uri.parse(enlace))));
         if (enlace == null) {
             b.setEnabled(false);
-            b.setBackground(e.redondo(0xFF9AA8B4, 8));
+            b.setBackground(e.redondo(0xFF9AA8B4, 14));
         }
         f.addView(b, new LinearLayout.LayoutParams(e.dp(84), -2));
         donde.addView(f, margen());
@@ -322,8 +320,8 @@ public class MainActivity extends Activity {
         }
         else if (pestana == 1) mensajes();
         else if (pestana == 2) bloqueados();
-        else if (pestana == 3) ajustes();
-        else familia();
+        else if (pestana == 3) familia();
+        else ajustes();
         pantalla.addView(centro, new LinearLayout.LayoutParams(-1, 0, 1));
         menu();
     }
@@ -354,10 +352,17 @@ public class MainActivity extends Activity {
         donde.addView(marco, new LinearLayout.LayoutParams(-1, -2));
     }
 
+    private GradientDrawable cabecera(int arriba, int abajo) {
+        GradientDrawable g = e.degradado(arriba, abajo, 0);
+        float r = e.dp(30);
+        g.setCornerRadii(new float[]{0, 0, 0, 0, r, r, r, r});
+        return g;
+    }
+
     private void encabezado() {
         LinearLayout barra = e.columna();
-        barra.setBackgroundColor(AZUL);
-        barra.setPadding(e.dp(16), e.dp(10), e.dp(16), e.dp(12));
+        barra.setBackground(cabecera(VERDE, NOCHE));
+        barra.setPadding(e.dp(18), e.dp(12), e.dp(18), e.dp(18));
         barra.setElevation(e.dp(3));
 
         LinearLayout fila = new LinearLayout(this);
@@ -369,15 +374,24 @@ public class MainActivity extends Activity {
         logo.setClipToOutline(true);
         logo.setContentDescription("CeroSpam");
         fila.addView(logo, new LinearLayout.LayoutParams(e.dp(46), e.dp(46)));
-        String[] titulos = {"CeroSpam", "Mensajes", "Números Bloqueados", "Ajustes", "Familia y Planes"};
-        TextView t = e.texto(titulos[pestana], 20, Color.WHITE, true);
+        String[] titulos = {"CeroSpam", "Mensajes", "Bloqueados", "Familia y Planes", "Ajustes"};
+        TextView t = e.texto(titulos[pestana], 21, Color.WHITE, true);
         t.setPadding(e.dp(12), 0, 0, 0);
         fila.addView(t, e.parte());
-        TextView bandera = e.texto(Paises.bandera(Datos.pais(this)) + " " + Datos.codigoPais(this), 15, Color.WHITE, false);
-        bandera.setPadding(e.dp(8), e.dp(8), 0, e.dp(8));
-        bandera.setOnClickListener(v -> elegirPais());
-        fila.addView(bandera);
+        // La bandera es la de tu número registrado: queda fija
+        fila.addView(e.texto(Paises.bandera(Datos.pais(this)) + " " + Datos.codigoPais(this), 15, Color.WHITE, false));
         barra.addView(fila);
+
+        if (pestana == 0) {
+            LinearLayout cifras = new LinearLayout(this);
+            cifras.setPadding(0, e.dp(14), 0, 0);
+            boolean activo = getSystemService(RoleManager.class).isRoleHeld(RoleManager.ROLE_CALL_SCREENING);
+            cifra(cifras, String.valueOf(Datos.prefs(this).getInt("total_bloqueadas", 0)), "bloqueadas");
+            cifra(cifras, String.valueOf(Datos.reportados(this).size()), "reportadas");
+            cifra(cifras, activo ? "✓" : "✕", activo ? "protegido" : "sin activar");
+            barra.addView(cifras);
+        }
+        pantalla.addView(barra, new LinearLayout.LayoutParams(-1, -2));
 
         if (pestana == 0) {
             EditText buscar = new EditText(this);
@@ -385,35 +399,46 @@ public class MainActivity extends Activity {
             buscar.setText(busqueda);
             buscar.setTextSize(16);
             buscar.setSingleLine();
-            buscar.setBackground(e.redondo(Color.WHITE, 10));
-            buscar.setPadding(e.dp(14), e.dp(12), e.dp(14), e.dp(12));
+            buscar.setBackground(e.redondo(Color.WHITE, 24));
+            buscar.setElevation(e.dp(2));
+            buscar.setPadding(e.dp(18), e.dp(12), e.dp(18), e.dp(12));
             buscar.addTextChangedListener(new TextWatcher() {
                 public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
                 public void onTextChanged(CharSequence s, int a, int b, int c) {}
                 public void afterTextChanged(Editable s) { busqueda = s.toString(); recientes(); }
             });
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-            p.setMargins(0, e.dp(10), 0, 0);
-            barra.addView(buscar, p);
+            p.setMargins(e.dp(16), e.dp(12), e.dp(16), 0);
+            pantalla.addView(buscar, p);
         }
-        pantalla.addView(barra, new LinearLayout.LayoutParams(-1, -2));
     }
 
-    /** Bandera y código del país según la red del teléfono. */
+    private void cifra(LinearLayout donde, String valor, String nombre) {
+        LinearLayout c = e.columna();
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.setBackground(e.redondo(0x29FFFFFF, 16));
+        c.setPadding(0, e.dp(8), 0, e.dp(8));
+        c.addView(e.texto(valor, 20, Color.WHITE, true));
+        c.addView(e.texto(nombre, 12, 0xDDFFFFFF, false));
+        LinearLayout.LayoutParams p = e.parte();
+        p.setMargins(e.dp(4), 0, e.dp(4), 0);
+        donde.addView(c, p);
+    }
+
     private void menu() {
         LinearLayout menu = new LinearLayout(this);
         menu.setBackgroundColor(Color.WHITE);
         menu.setElevation(e.dp(8));
-        String[] nombres = {"Llamadas", "Mensajes", "Bloqueados", "Ajustes", "Familia"};
-        int[] iconos = {R.drawable.ic_telefono, R.drawable.ic_mensaje, R.drawable.ic_bloqueo, R.drawable.ic_ajustes, R.drawable.ic_familia};
+        String[] nombres = {"Llamadas", "Mensajes", "Bloqueados", "Familia", "Ajustes"};
+        int[] iconos = {R.drawable.ic_telefono, R.drawable.ic_mensaje, R.drawable.ic_bloqueo, R.drawable.ic_familia, R.drawable.ic_ajustes};
         for (int i = 0; i < nombres.length; i++) {
             final int n = i;
             boolean si = i == pestana;
             LinearLayout col = e.columna();
             col.setGravity(Gravity.CENTER_HORIZONTAL);
             col.setPadding(0, e.dp(10), 0, e.dp(8));
-            col.addView(e.icono(iconos[i], si ? AZUL : GRIS), new LinearLayout.LayoutParams(e.dp(24), e.dp(24)));
-            col.addView(e.texto(nombres[i], 12, si ? AZUL : GRIS, si));
+            col.addView(e.icono(iconos[i], si ? VERDE : GRIS), new LinearLayout.LayoutParams(e.dp(24), e.dp(24)));
+            col.addView(e.texto(nombres[i], 12, si ? VERDE : GRIS, si));
             col.setOnClickListener(v -> { pestana = n; dibujar(); });
             menu.addView(col, e.parte());
         }
@@ -435,7 +460,7 @@ public class MainActivity extends Activity {
                 abrir(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
 
         if (Familia.compartoCon(this) != null) activar("Compartes tus llamadas recibidas con " + Familia.compartoCon(this),
-                () -> { pestana = 4; dibujar(); });
+                () -> { pestana = 3; dibujar(); });
 
         if (!Perfil.registrado(this)) activar("Registrar mi nombre y número",
                 () -> { Datos.prefs(this).edit().remove("sin_registro").apply(); dibujar(); });
@@ -445,7 +470,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < nombres.length; i++) {
             final int n = i;
             TextView t = e.texto(nombres[i], 14, i == filtro ? Color.WHITE : TEXTO, false);
-            t.setBackground(e.redondo(i == filtro ? AZUL : Color.WHITE, 20));
+            t.setBackground(e.redondo(i == filtro ? VERDE : Color.WHITE, 20));
             t.setPadding(e.dp(18), e.dp(8), e.dp(18), e.dp(8));
             t.setOnClickListener(v -> { filtro = n; dibujar(); });
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
@@ -474,6 +499,7 @@ public class MainActivity extends Activity {
             while (c != null && leidas++ < 200 && c.moveToNext()) {
                 String numero = c.getString(0);
                 if (numero == null || numero.isEmpty()) continue;
+                if (Datos.oculto(this, numero, Aviso.contacto(this, numero) != null)) continue;
                 Registro ultimo = todo.isEmpty() ? null : todo.get(todo.size() - 1);
                 if (ultimo != null && ultimo.numero.equals(numero)) { ultimo.veces++; continue; }
                 Registro r = new Registro();
@@ -570,7 +596,7 @@ public class MainActivity extends Activity {
         LinearLayout arriba = e.columna();
         arriba.setGravity(Gravity.CENTER_HORIZONTAL);
         arriba.setPadding(e.dp(20), e.dp(12), e.dp(20), e.dp(28));
-        arriba.setBackground(e.degradado(bloqueado ? ROJO : AZUL, bloqueado ? 0xFF5C1010 : NOCHE, 0));
+        arriba.setBackground(cabecera(bloqueado ? ROJO : VERDE, bloqueado ? 0xFF5C1010 : NOCHE));
         ImageView atras = e.icono(R.drawable.ic_atras, Color.WHITE);
         atras.setPadding(0, e.dp(6), e.dp(16), e.dp(6));
         atras.setOnClickListener(v -> onBackPressed());
@@ -632,6 +658,7 @@ public class MainActivity extends Activity {
     }
 
     private void reportar(String numero) {
+        if (Comunidad.moderador(this)) { reportado(numero, "Spam"); return; }
         String[] motivos = {"Cobranza", "Estafa", "Publicidad o ventas", "Otro spam"};
         new AlertDialog.Builder(this).setTitle("¿Qué tipo de spam es?")
                 .setItems(motivos, (d, i) -> {
@@ -677,10 +704,20 @@ public class MainActivity extends Activity {
         texto.setMinLines(5);
         texto.setGravity(Gravity.TOP);
         texto.setText(borrador);
-        EditText de = cuadro(revisar, "Número remitente (+XX...)", InputType.TYPE_CLASS_PHONE);
+        String codigo = Datos.codigoPais(this), valido = codigo.equals("+56") ? "celular +569" : "número " + codigo;
+        EditText de = cuadro(revisar, "Quién lo envió, ej: " + (codigo.equals("+56") ? "+569..." : codigo + "..."),
+                InputType.TYPE_CLASS_PHONE);
         TextView resultado = e.texto("", 15, TEXTO, true);
         revisar.addView(boton("Revisar mensaje", () -> {
             borrador = texto.getText().toString();
+            String remitente = de.getText().toString().trim();
+            if (Aviso.contacto(this, remitente) == null && Reglas.remitenteSpam(remitente, codigo)) {
+                Datos.bloquearAutomatico(this, remitente);
+                resultado.setTextColor(ROJO);
+                resultado.setText("⛔ SPAM: no viene de un " + valido + ". Quedó bloqueado en CeroSpam. "
+                        + "No abras el enlace. Para no recibir más SMS, bloquéalo también en tu app de Mensajes.");
+                return;
+            }
             boolean malo = Reglas.textoSospechoso(borrador);
             resultado.setTextColor(malo ? ROJO : GRIS);
             resultado.setText(malo ? "⚠ Parece una estafa. No abras el enlace."
@@ -692,62 +729,61 @@ public class MainActivity extends Activity {
             if (n.length() < 4) aviso("Escribe el número que lo envió");
             else reportar(n);
         });
-        reportar.setBackground(e.redondo(ROJO, 8));
+        reportar.setBackground(e.redondo(ROJO, 14));
         revisar.addView(reportar, margen());
-        revisar.addView(e.texto("Se bloquea para todos cuando 3 personas con cuenta lo reportan.", 12, GRIS, false));
+        revisar.addView(e.texto(Comunidad.moderador(this) ? "Eres moderador: tu reporte bloquea para todos al instante."
+                : "Se bloquea para todos cuando 3 personas con cuenta lo reportan.", 12, GRIS, false));
+        revisar.addView(e.texto("Un SMS que no venga de un " + valido + " se marca como spam. Ojo: algunos bancos "
+                + "envían sus claves desde números cortos.", 12, GRIS, false));
         contenido.addView(revisar, margen());
         anuncio(contenido, 1, AdSize.LARGE_BANNER);
     }
 
-    // ===== BLOQUEADOS: número, prefijo y lo que bloqueaste tú =====
+    // ===== BLOQUEADOS: solo lo que bloqueaste tú (o el administrador de tu grupo) =====
     private void bloqueados() {
-        LinearLayout agregar = tarjeta();
-        agregar.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
-        agregar.addView(e.texto("⊘  Bloquear número", 16, TEXTO, true));
-        EditText numero = cuadro(agregar, "Número, ej: +56 9 1234 5678", InputType.TYPE_CLASS_PHONE);
-        agregar.addView(boton("Bloquear número", () -> {
-            String p = numero.getText().toString().replaceAll("[^0-9+]", "");
-            if (!p.matches("\\+[0-9]{8,15}")) { aviso("Escríbelo con + y el código del país"); return; }
-            preguntarBloqueo(p);
-        }), margen());
-        TextView otro = e.texto("⊘  Bloquear prefijo (+XX)", 16, TEXTO, true);
-        otro.setPadding(0, e.dp(18), 0, 0);
-        agregar.addView(otro);
-        EditText prefijo = cuadro(agregar, "Prefijo, ej: +56 600", InputType.TYPE_CLASS_PHONE);
-        agregar.addView(boton("Bloquear prefijo", () -> {
-            String p = prefijo.getText().toString().replaceAll("[^0-9+]", "");
-            if (!p.matches("\\+[0-9]{3,8}")) { aviso("Escribe el comienzo con +, ej: +56 600"); return; }
-            Datos.bloquearSoloAqui(this, p);
-            aviso("Prefijo bloqueado");
-            dibujar();
-        }), margen());
-        contenido.addView(agregar, margen());
-
-        TextView info = e.texto("ⓘ  Prefijos spam de tu país bloqueados automáticamente.", 14, AZUL, false);
-        info.setBackground(e.redondo(0x222B9BD0, 10));
+        TextView info = e.texto("Para bloquear: toca «Bloquear» cuando te llamen o desde el historial.", 14, VERDE, false);
+        info.setBackground(e.redondo(0x1F0B8F5A, 14));
         info.setPadding(e.dp(14), e.dp(12), e.dp(14), e.dp(12));
         contenido.addView(info, margen());
 
-        Set<String> mios = Datos.reportados(this);
+        Set<String> mios = Datos.reportados(this), propios = Datos.propios(this), grupo = Datos.familiaBloqueados(this);
+        propios.removeAll(mios);
         if (!mios.isEmpty()) {
             titulo("Reportados por ti");
             LinearLayout t = tarjeta();
-            for (String n : mios) t.addView(fila(null, true, n, "Permanente  •  " + Datos.motivo(this, n), ROJO,
-                    R.drawable.ic_listo, () -> desbloquear(n), () -> verFicha(n, Aviso.contacto(this, n))));
+            for (String n : mios) bloqueado(t, n, "Permanente  •  " + Datos.motivo(this, n), () -> desbloquear(n));
             contenido.addView(t, margen());
         }
-        // La lista de fábrica y la lista común no se muestran: solo lo que bloqueaste tú
-        Set<String> propios = Datos.prefijos(this);
-        propios.removeAll(Arrays.asList(Reglas.DE_FABRICA));
-        propios.removeAll(mios);
         if (!propios.isEmpty()) {
             titulo("Bloqueados por ti");
             LinearLayout t = tarjeta();
-            for (String p : propios) t.addView(fila(null, true, p, "Toca ✓ para desbloquear", GRIS,
-                    R.drawable.ic_listo, () -> desbloquear(p), null));
+            for (String n : propios) bloqueado(t, n, "Solo para ti", () -> desbloquear(n));
             contenido.addView(t, margen());
         }
+        if (!grupo.isEmpty()) {
+            titulo("Bloqueados por tu grupo");
+            LinearLayout t = tarjeta();
+            for (String n : grupo) bloqueado(t, n, "Solo el administrador puede desbloquearlo", null);
+            contenido.addView(t, margen());
+        }
+        if (mios.isEmpty() && propios.isEmpty() && grupo.isEmpty()) contenido.addView(vacio("No has bloqueado a nadie."));
         anuncio(contenido, 2, AdSize.MEDIUM_RECTANGLE);
+    }
+
+    private void bloqueado(LinearLayout donde, String numero, String detalle, Runnable desbloquear) {
+        String nombre = Aviso.contacto(this, numero);
+        LinearLayout f = (LinearLayout) fila(nombre, nombre == null, nombre != null ? nombre : numero,
+                nombre != null ? numero + "  •  " + detalle : detalle, GRIS, R.drawable.ic_listo, () -> {},
+                () -> verFicha(numero, nombre));
+        f.removeViewAt(f.getChildCount() - 1);
+        if (desbloquear != null) {
+            TextView b = e.texto("Desbloquear", 13, VERDE, true);
+            b.setBackground(e.redondo(0x1F0B8F5A, 14));
+            b.setPadding(e.dp(12), e.dp(8), e.dp(12), e.dp(8));
+            b.setOnClickListener(v -> desbloquear.run());
+            f.addView(b);
+        }
+        donde.addView(f);
     }
 
     /** Campo de texto con borde. */
@@ -815,6 +851,7 @@ public class MainActivity extends Activity {
             t.addView(fila);
         }
         t.addView(e.texto("Precios de lanzamiento. Todavía no se hacen cobros.", 12, GRIS, false));
+        t.addView(boton("Desbloquear un número", this::desbloquearNumero), margen());
         t.addView(boton("Ayuda con un servicio", this::ayudaServicio), margen());
         t.addView(boton("Recuperar mis contactos", this::recuperarContactos), margen());
         t.addView(boton("Activar código promocional", this::pedirCodigo), margen());
@@ -827,9 +864,35 @@ public class MainActivity extends Activity {
                         + "Si apelaste un número, ese registro se conserva. No se puede deshacer.")
                 .setPositiveButton("Eliminar", (d, w) -> eliminarCuenta())
                 .setNegativeButton("Cancelar", null).show());
-        eliminar.setBackground(e.redondo(ROJO, 8));
+        eliminar.setBackground(e.redondo(ROJO, 14));
         t.addView(eliminar, margen());
         contenido.addView(t, margen());
+    }
+
+    private void desbloquearNumero() {
+        LinearLayout f = e.columna();
+        f.setPadding(e.dp(20), e.dp(8), e.dp(20), 0);
+        f.addView(e.texto("✔ Se puede desbloquear: los números que bloqueaste o reportaste tú.\n\n"
+                + "✖ No se recuperan: prefijos bloqueados automáticamente, como +56 600, y números con 3 reportes de spam.",
+                14, TEXTO, false));
+        EditText numero = campo(f, "Número con su prefijo", InputType.TYPE_CLASS_PHONE);
+        numero.setText(Datos.codigoPais(this));
+        new AlertDialog.Builder(this).setTitle("Desbloquear un número").setView(f)
+                .setPositiveButton("Desbloquear", (d, w) -> {
+                    String n = Reglas.normalizar(numero.getText().toString(), Datos.codigoPais(this));
+                    boolean mio = Datos.propios(this).contains(n) || Datos.reportados(this).contains(n);
+                    if (Comunidad.numeros(this).contains(n)
+                            || !mio && Reglas.coincide(n, Datos.codigoPais(this), Arrays.asList(Reglas.DE_FABRICA)))
+                        explicar("No se puede", "Ese número está bloqueado automáticamente como spam.");
+                    else if (Datos.deFamilia(this, n))
+                        explicar("No se puede", "Lo bloqueó el administrador de tu grupo.");
+                    else if (mio || Datos.bloqueado(this, n, false)) {
+                        Datos.desbloquear(this, n);
+                        aviso("Número desbloqueado");
+                        dibujar();
+                    } else aviso("Ese número no lo tienes bloqueado");
+                })
+                .setNegativeButton("Cancelar", null).show();
     }
 
     private void recuperarContactos() {
@@ -852,7 +915,7 @@ public class MainActivity extends Activity {
     private void ayudaServicio() {
         String[] temas = {"Bloquear un número", "No suena la voz", "Crear mi cuenta", "Recuperar contactos", "Grupo familiar"};
         String[] pasos = {
-            "1. Abre Bloqueados.\n2. Escribe el número con el código de su país.\n3. Toca Bloquear número.",
+            "1. En Llamadas toca el número.\n2. Toca Bloquear o Reportar.\n3. También puedes hacerlo cuando te están llamando.",
             "1. Pon el teléfono con sonido.\n2. Sube el volumen multimedia.\n3. En Llamadas, activa los botones que aparezcan arriba.",
             "1. En Ajustes escribe tu número, correo y contraseña.\n2. Toca Crear cuenta.\n3. Abre el enlace del correo (revisa spam).\n4. Toca Entrar.",
             "1. Entra con tu correo en Ajustes.\n2. Toca Recuperar de la nube.\n3. Elige dónde guardar el archivo.\n4. Confirma la importación en Contactos.",
@@ -1015,7 +1078,10 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 aviso(m);
                 dibujar();
-                if (m.equals("Sesión iniciada")) revisarMiNumero();
+                if (m.equals("Sesión iniciada")) {
+                    revisarMiNumero();
+                    Comunidad.enSegundoPlano(this);
+                }
             });
         }).start();
     }
@@ -1144,7 +1210,7 @@ public class MainActivity extends Activity {
         LinearLayout mio = caja("Crear grupo familiar");
         if (!conCuenta) {
             mio.addView(e.texto("Primero crea tu cuenta con correo.", 13, GRIS, false));
-            mio.addView(boton("Crear mi cuenta", () -> { pestana = 3; dibujar(); }), margen());
+            mio.addView(boton("Crear mi cuenta", () -> { pestana = 4; dibujar(); }), margen());
         } else if (!familiaCargada) {
             mio.addView(e.texto("Toca para crear o ver tu grupo.", 13, GRIS, false));
             mio.addView(boton("Crear o ver mi grupo", this::cargarFamilia), margen());
@@ -1162,7 +1228,7 @@ public class MainActivity extends Activity {
                         Familia.quitar(this, m.uid);
                         integrantes = Familia.integrantes(this);
                     }, "Integrante quitado")), () -> verLlamadas(m)));
-            mio.addView(e.texto("Toca un nombre para ver sus llamadas recibidas.", 13, GRIS, false));
+            mio.addView(e.texto("Toca un nombre para ver sus llamadas y bloquear números.", 13, GRIS, false));
             mio.addView(boton("Actualizar", this::cargarFamilia), margen());
             EditText numero = campo(mio, "Número del integrante, ej: +56 9 1234 5678", InputType.TYPE_CLASS_PHONE);
             mio.addView(boton("Agregar integrante", () -> invitar(numero.getText().toString())), margen());
@@ -1179,20 +1245,28 @@ public class MainActivity extends Activity {
         plan("11 a 30 integrantes", "$2.490 al mes", "O $20.000 al año.");
         contenido.addView(boton("Activar código promocional", this::pedirCodigo), margen());
 
-        if (conCuenta) {
-            LinearLayout unir = caja(comparto == null ? "Unirme a un grupo" : "Estás en " + comparto);
-            if (comparto != null) {
-                unir.addView(e.texto("El administrador ve las llamadas que recibes: número, nombre guardado, fecha y si contestaste.", 14, GRIS, false));
-                unir.addView(boton("Salir del grupo", () -> confirmar("¿Salir de " + comparto + "?",
-                        () -> enLaNube(() -> Familia.salir(this), "Saliste del grupo"))), margen());
-            } else {
-                EditText nombre = campo(unir, "Tu nombre", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-                EditText numero = campo(unir, "Tu número", InputType.TYPE_CLASS_PHONE);
-                numero.setText(Datos.prefs(this).getString("numero", ""));
-                EditText codigo = campo(unir, "Código que te enviaron", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
-                unir.addView(boton("Revisar invitación", () -> unirme(nombre.getText().toString().trim(),
-                        numero.getText().toString(), codigo.getText().toString())), margen());
-            }
+        if (conCuenta && comparto != null) {
+            LinearLayout unir = caja("Estás en " + comparto);
+            unir.addView(e.texto("El administrador ve las llamadas que recibes (número, nombre guardado, fecha y si "
+                    + "contestaste) y puede bloquear números en tu teléfono.", 14, GRIS, false));
+            unir.addView(boton("Salir del grupo", () -> confirmar("¿Salir de " + comparto + "?",
+                    () -> enLaNube(() -> Familia.salir(this), "Saliste del grupo"))), margen());
+            contenido.addView(unir, margen());
+        } else if (conCuenta && !conCodigo) {
+            TextView tengo = e.texto("Tengo un código", 15, VERDE, true);
+            tengo.setGravity(Gravity.CENTER);
+            tengo.setPadding(0, e.dp(14), 0, e.dp(14));
+            tengo.setOnClickListener(v -> { conCodigo = true; dibujar(); });
+            contenido.addView(tengo, margen());
+        } else if (conCuenta) {
+            LinearLayout unir = caja("Tengo un código");
+            EditText nombre = campo(unir, "Tu nombre", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+            nombre.setText(Datos.prefs(this).getString("nombre", ""));
+            EditText numero = campo(unir, "Tu número", InputType.TYPE_CLASS_PHONE);
+            numero.setText(Datos.prefs(this).getString("numero", ""));
+            EditText codigo = campo(unir, "Código que te enviaron", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+            unir.addView(boton("Revisar invitación", () -> unirme(nombre.getText().toString().trim(),
+                    numero.getText().toString(), codigo.getText().toString())), margen());
             contenido.addView(unir, margen());
         }
         anuncio(contenido, 3, AdSize.MEDIUM_RECTANGLE);
@@ -1215,7 +1289,7 @@ public class MainActivity extends Activity {
         enLaNube(() -> {
             codigo[0] = Familia.invitar(this, grupo, numero);
             runOnUiThread(() -> correo("", "Invitación al grupo " + grupo + " de CeroSpam",
-                    "Te invito al grupo " + grupo + " de CeroSpam. Si aceptas, veré las llamadas que recibes. "
+                    "Te invito al grupo " + grupo + " de CeroSpam. Si aceptas, veré las llamadas que recibes y podré bloquear números en tu teléfono. "
                             + "Tu número: " + numero + ". Tu código: " + codigo[0] + " (dura 30 minutos)."));
         }, "Escribe el correo del integrante y envía el código");
     }
@@ -1239,29 +1313,49 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> new AlertDialog.Builder(this)
                     .setTitle("¿Unirte a " + i[0].nombreGrupo + "?")
                     .setMessage("El administrador podrá ver las llamadas que recibas desde ahora: número, nombre guardado, "
-                            + "fecha y si contestaste. No ve tus conversaciones, mensajes ni ubicación. "
+                            + "fecha y si contestaste, y podrá bloquear números en tu teléfono. No ve tus conversaciones, mensajes ni ubicación. "
                             + "Verás un aviso permanente y puedes salir cuando quieras.")
                     .setPositiveButton("Acepto", (d, w) -> enLaNube(() -> Familia.aceptar(this, i[0], nombre), "Ya estás en el grupo"))
                     .setNegativeButton("No", null).show());
         }, "Revisa lo que vas a compartir");
     }
 
+    /** Llamadas de un integrante. Tocando una, el administrador bloquea ese número en su teléfono. */
     private void verLlamadas(Familia.Integrante m) {
         StringBuilder t = new StringBuilder();
+        List<String> filas = new ArrayList<>(), numeros = new ArrayList<>();
         try {
             JSONArray a = new JSONArray(m.llamadas.isEmpty() ? "[]" : m.llamadas);
             for (int i = 0; i < a.length(); i++) {
                 JSONObject l = a.getJSONObject(i);
-                String quien = l.optString("q");
-                t.append(fecha(l.optLong("f"))).append(l.optBoolean("c") ? "  Contestada\n" : "  No contestada\n")
-                        .append(quien.isEmpty() ? "" : quien + " · ").append(l.optString("n")).append("\n\n");
+                String quien = l.optString("q"), numero = Reglas.normalizar(l.optString("n"), Datos.codigoPais(this));
+                String linea = fecha(l.optLong("f")) + (l.optBoolean("c") ? "  Contestada\n" : "  No contestada\n")
+                        + (quien.isEmpty() ? "" : quien + " · ") + l.optString("n");
+                t.append(linea).append("\n\n");
+                filas.add(linea + (m.bloqueados.contains(numero) ? "\n⊘ BLOQUEADO" : ""));
+                numeros.add(numero);
             }
         } catch (JSONException x) { t.append("No se pudo leer"); }
-        new AlertDialog.Builder(this).setTitle("Llamadas de " + m.nombre)
-                .setMessage(t.length() == 0 ? "Todavía no hay llamadas." : t.toString())
+        AlertDialog.Builder d = new AlertDialog.Builder(this).setTitle("Llamadas de " + m.nombre)
                 .setPositiveButton("Cerrar", null)
-                .setNeutralButton("Enviar a mi correo", (d, w) -> correo(Nube.correo(this),
-                        "Reporte CeroSpam: llamadas de " + m.nombre, t.toString())).show();
+                .setNeutralButton("Enviar a mi correo", (x, w) -> correo(Nube.correo(this),
+                        "Reporte CeroSpam: llamadas de " + m.nombre, t.toString()));
+        if (filas.isEmpty()) d.setMessage("Todavía no hay llamadas.");
+        else d.setItems(filas.toArray(new String[0]), (x, i) -> bloquearIntegrante(m, numeros.get(i)));
+        d.show();
+    }
+
+    private void bloquearIntegrante(Familia.Integrante m, String numero) {
+        if (!numero.startsWith("+")) { aviso("Ese número no se puede bloquear"); return; }
+        boolean estaba = m.bloqueados.contains(numero);
+        confirmar((estaba ? "¿Desbloquear " : "¿Bloquear ") + numero + " en el teléfono de " + m.nombre + "?", () -> {
+            Set<String> nuevos = new HashSet<>(m.bloqueados);
+            if (estaba) nuevos.remove(numero); else nuevos.add(numero);
+            enLaNube(() -> {
+                Familia.bloquearEn(this, m, nuevos);
+                m.bloqueados = nuevos;
+            }, estaba ? "Desbloqueado" : "Bloqueado. Se aplica cuando su teléfono se actualice");
+        });
     }
 
     // Abre la app de correo con el mensaje listo; la persona toca Enviar
@@ -1286,7 +1380,7 @@ public class MainActivity extends Activity {
     // ===== PIEZAS =====
     private LinearLayout tarjeta() {
         LinearLayout t = e.columna();
-        t.setBackground(e.redondo(Color.WHITE, 20));
+        t.setBackground(e.redondo(Color.WHITE, 18));
         t.setClipToOutline(true);
         t.setElevation(e.dp(1));
         return t;
@@ -1320,7 +1414,7 @@ public class MainActivity extends Activity {
         b.setText(t);
         b.setAllCaps(false);
         b.setTextColor(Color.WHITE);
-        b.setBackground(e.redondo(CELESTE, 8));
+        b.setBackground(e.redondo(VERDE, 14));
         b.setOnClickListener(v -> alTocar.run());
         return b;
     }

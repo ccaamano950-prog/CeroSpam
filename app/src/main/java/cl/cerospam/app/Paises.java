@@ -19,6 +19,24 @@ public final class Paises {
         return null;
     }
 
+    /** País al que pertenece un número +código. Si varios comparten código, se respeta el preferido. */
+    public static String deNumero(String numero, String preferido) {
+        String pref = codigo(preferido);
+        if (pref != null && numero.startsWith(pref)) return preferido;
+        String[] principales = {"US", "RU", "GB", "IT", "NO", "AU", "RE", "GP", "MA", "FI", "CW"};
+        String mejor = null;
+        int largo = 0;
+        for (String iso : principales) {
+            String c = codigo(iso);
+            if (numero.startsWith(c) && c.length() > largo) { mejor = iso; largo = c.length(); }
+        }
+        for (String p : DATOS.split(" ")) {
+            String c = "+" + p.substring(2);
+            if (numero.startsWith(c) && c.length() > largo) { mejor = p.substring(0, 2); largo = c.length(); }
+        }
+        return mejor;
+    }
+
     /** La bandera se forma con las dos letras del país. */
     public static String bandera(String iso) {
         return new String(Character.toChars(0x1F1E6 + iso.charAt(0) - 'A'))

@@ -82,7 +82,7 @@ final class Comunidad {
 
     /** Anota el número para enviarlo. Los contactos y los prefijos cortos nunca se envían. */
     static synchronized void anotar(Context c, String numero) {
-        if (!numero.matches("\\+[0-9]{9,15}") || Aviso.contacto(c, numero) != null) return;
+        if (!numero.matches("\\+[0-9]{8,15}") || Aviso.contacto(c, numero) != null) return;
         Set<String> s = new HashSet<>(Datos.prefs(c).getStringSet("por_enviar", new HashSet<>()));
         s.add(numero);
         Datos.prefs(c).edit().putStringSet("por_enviar", s).apply();
@@ -94,28 +94,105 @@ final class Comunidad {
         Datos.prefs(c).edit().putStringSet("por_enviar", s).apply();
     }
 
-    /** Envía mis bloqueos pendientes y baja la lista común. Requiere cuenta; fuera del hilo principal. */
+    private static final Object TURNO = new Object();   // una sincronización a la vez, sin trabar la pantalla
+
+    /** Envía mis reportes, respalda mis bloqueos y baja la lista común. Requiere cuenta; fuera del hilo principal. */
     static void sincronizar(Context c) throws IOException {
         if (Nube.correo(c) == null) return;
-        Set<String> pendientes = new HashSet<>(Datos.prefs(c).getStringSet("por_enviar", new HashSet<>()));
-        boolean toca = System.currentTimeMillis() - Datos.prefs(c).getLong("comunidad_fecha", 0) > CADA;
-        if (pendientes.isEmpty() && !toca) return;
-        Nube.Sesion yo = Nube.sesion(c);
+        synchronized (TURNO) {
+            Set<String> pendientes = new HashSet<>(Datos.prefs(c).getStringSet("por_enviar", new HashSet<>()));
+            boolean toca = System.currentTimeMillis() - Datos.prefs(c).getLong("comunidad_fecha", 0) > CADA;
+            boolean sucio = Datos.prefs(c).getBoolean("bloqueos_sucios", false)
+                    || !Datos.prefs(c).getBoolean("fb_restaurado", false);
+            if (pendientes.isEmpty() && !toca && !sucio) return;
+            Nube.Sesion yo = Nube.sesion(c);
+            try {
+                boolean jefe = esModerador(c, yo);
+                for (String n : pendientes) {
+                    cambiar(yo, n, true);
+                    if (jefe) Nube.escribir(fijo(n), yo.token, new JSONObject()
+                            .put("uid", new JSONObject().put("stringValue", yo.uid)));
+                    enviado(c, n);
+                }
+                if (toca) bajar(c, yo);
+                if (sucio) respaldarBloqueos(c, yo);
+            } catch (JSONException x) { throw new IOException("Respuesta no válida"); }
+        }
+    }
+
+    // ===== MODERADOR: su reporte bloquea para todos sin esperar a 3 =====
+    // Se nombra en la consola de Firebase (colección "moderadores", con el correo como ID). La app no puede crearlo.
+    static boolean moderador(Context c) {
+        return Datos.prefs(c).getBoolean("moderador", false);
+    }
+
+    private static boolean esModerador(Context c, Nube.Sesion yo) {
+        boolean si;
         try {
-            for (String n : pendientes) {
-                cambiar(yo, n, true);
-                enviado(c, n);
+            String correo = Nube.correo(c).toLowerCase(java.util.Locale.ROOT);
+            si = Nube.leerDocumento(Nube.RAIZ + "moderadores/" + URLEncoder.encode(correo, "UTF-8"), yo.token) != null;
+        } catch (IOException x) { return false; }   // sin reglas nuevas o sin conexión
+        Datos.prefs(c).edit().putBoolean("moderador", si).apply();
+        return si;
+    }
+
+    private static String fijo(String numero) throws IOException {
+        return Nube.RAIZ + "fijos/" + URLEncoder.encode(numero, "UTF-8");
+    }
+
+    // ===== MIS BLOQUEOS SE GUARDAN EN MI CUENTA (así vuelven al reinstalar) =====
+    private static void respaldarBloqueos(Context c, Nube.Sesion yo) throws IOException, JSONException {
+        String url = Nube.RAIZ + "usuarios/" + yo.uid + "/datos/bloqueos";
+        Datos.prefs(c).edit().putBoolean("bloqueos_sucios", false).apply();
+        try {
+            if (!Datos.prefs(c).getBoolean("fb_restaurado", false)) {
+                JSONObject doc = Nube.leerDocumento(url, yo.token);
+                if (doc != null) restaurarBloqueos(c, new JSONObject(doc.getJSONObject("lista").getString("stringValue")));
+                Datos.prefs(c).edit().putBoolean("fb_restaurado", true).apply();
             }
-            if (toca) bajar(c, yo);
-        } catch (JSONException x) { throw new IOException("Respuesta no válida"); }
+            JSONObject motivos = new JSONObject();
+            for (String n : Datos.reportados(c)) motivos.put(n, Datos.prefs(c).getString("motivo_" + n, "Spam"));
+            JSONObject lista = new JSONObject().put("propios", new JSONArray(Datos.propios(c))).put("reportados", motivos)
+                    .put("automaticos", new JSONArray(Datos.prefs(c).getStringSet("automaticos", new HashSet<>())));
+            Nube.escribir(url, yo.token, new JSONObject().put("lista",
+                    new JSONObject().put("stringValue", lista.toString())));
+        } catch (IOException | JSONException x) {
+            Datos.prefs(c).edit().putBoolean("bloqueos_sucios", true).apply();
+            throw x;
+        }
+    }
+
+    /** Suma lo guardado a lo que ya hay. Lo que desbloqueaste en este teléfono sigue desbloqueado. */
+    private static void restaurarBloqueos(Context c, JSONObject lista) throws JSONException {
+        Set<String> prefijos = Datos.prefijos(c), reportados = Datos.reportados(c);
+        Set<String> automaticos = new HashSet<>(Datos.prefs(c).getStringSet("automaticos", new HashSet<>()));
+        android.content.SharedPreferences.Editor e = Datos.prefs(c).edit();
+        JSONArray p = lista.optJSONArray("propios"), a = lista.optJSONArray("automaticos");
+        for (int i = 0; p != null && i < p.length(); i++)
+            if (!Datos.permitido(c, p.getString(i))) prefijos.add(p.getString(i));
+        for (int i = 0; a != null && i < a.length(); i++)
+            if (!Datos.permitido(c, a.getString(i))) automaticos.add(a.getString(i));
+        JSONObject r = lista.optJSONObject("reportados");
+        for (java.util.Iterator<String> i = r == null ? null : r.keys(); i != null && i.hasNext(); ) {
+            String n = i.next();
+            if (Datos.permitido(c, n)) continue;
+            reportados.add(n);
+            prefijos.add(n);
+            e.putString("motivo_" + n, r.getString(n));
+        }
+        e.putStringSet("reportados", reportados).putStringSet("automaticos", automaticos).apply();
+        Datos.guardarPrefijos(c, prefijos);
     }
 
     /** Al desbloquear retiro mi reporte. */
     static void retirar(Context c, String numero) throws IOException {
         enviado(c, numero);
-        if (Nube.correo(c) == null || !numero.matches("\\+[0-9]{9,15}")) return;
-        try { cambiar(Nube.sesion(c), numero, false); }
-        catch (JSONException x) { throw new IOException("Respuesta no válida"); }
+        if (Nube.correo(c) == null || !numero.matches("\\+[0-9]{8,15}")) return;
+        try {
+            Nube.Sesion yo = Nube.sesion(c);
+            cambiar(yo, numero, false);
+            if (moderador(c)) Nube.borrar(fijo(numero), yo.token);
+        } catch (JSONException x) { throw new IOException("Respuesta no válida"); }
     }
 
     private static void cambiar(Nube.Sesion yo, String numero, boolean sumar) throws IOException, JSONException {
@@ -160,6 +237,15 @@ final class Comunidad {
             int estado = estado(entero(d.getJSONObject("fields"), "total"), apelados.get(numero));
             if (estado == MARCADO || estado == DE_POR_VIDA) lista.add(numero);
         }
+        try {   // los que marcó el moderador
+            JSONArray f = Nube.consultar(yo.token, new JSONObject().put("structuredQuery", new JSONObject()
+                    .put("from", new JSONArray().put(new JSONObject().put("collectionId", "fijos")))
+                    .put("limit", 5000)));
+            for (int i = 0; i < f.length(); i++) {
+                JSONObject d = f.getJSONObject(i).optJSONObject("document");
+                if (d != null) lista.add(d.getString("name").substring(d.getString("name").lastIndexOf('/') + 1));
+            }
+        } catch (IOException x) { /* faltan las reglas nuevas: queda la lista de 3 reportes */ }
         Datos.prefs(c).edit().putStringSet("comunidad", lista).putLong("comunidad_fecha", System.currentTimeMillis()).apply();
     }
 

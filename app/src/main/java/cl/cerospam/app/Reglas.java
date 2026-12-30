@@ -21,7 +21,9 @@ public final class Reglas {
     public static String normalizar(String numero, String codigoPais) {
         if (numero == null) return "";
         String n = numero.replaceAll("[^0-9+]", "");
+        if (n.lastIndexOf('+') > 0) n = n.substring(n.lastIndexOf('+'));   // nunca dos prefijos: vale el último
         if (n.startsWith("+")) return n;
+        if (codigoPais.equals("+56") && n.matches("569[0-9]{8}")) return "+" + n;   // Chile escrito sin el +
         if (n.startsWith("00")) return "+" + n.substring(2);
         if (n.startsWith("0")) n = n.substring(1);
         return n.isEmpty() ? "" : codigoPais + n;
@@ -48,6 +50,24 @@ public final class Reglas {
         return coincide(n, codigoPais, prefijos) || (extranjeros && esExtranjero(n, codigoPais));
     }
 
+    /** El prefijo del campo de registro queda fijo: nunca se pierde el + ni se duplica el código. */
+    public static String fijarPrefijo(String antes, String ahora, String codigoPais) {
+        String n = ahora.replaceAll("[^0-9+]", "");
+        if (n.lastIndexOf('+') > 0) return n.substring(n.lastIndexOf('+'));
+        if (n.startsWith("+")) return n;
+        if (n.isEmpty()) return codigoPais;
+        if (antes.equals("+" + n)) return antes;   // solo se intentó borrar el +
+        return codigoPais + n;
+    }
+
+    /** SMS: solo se aceptan números de tu país (en Chile, celulares +569). Los nombres de remitente no se juzgan aquí. */
+    public static boolean remitenteSpam(String remitente, String codigoPais) {
+        if (!pareceNumero(remitente)) return false;
+        String n = normalizar(remitente, codigoPais);
+        if (codigoPais.equals("+56")) return !n.matches("\\+569[0-9]{8}");
+        return !n.startsWith(codigoPais) || n.length() < codigoPais.length() + 8;
+    }
+
     /** Un remitente guardado en contactos aparece con su nombre, no como número. */
     public static boolean pareceNumero(String remitente) {
         return remitente != null && remitente.replaceAll("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]", "")
@@ -56,7 +76,7 @@ public final class Reglas {
 
     private static final Pattern CLAVE = Pattern.compile("c[oó]digo|clave|contraseña|verificaci[oó]n|\\botp\\b|\\bpin\\b");
     private static final Pattern GANCHO = Pattern.compile(
-        "ganaste|ganador|premio|sorteo|pr[eé]stamo|cr[eé]dito aprobado|oferta|descuento|casino|apuesta|bono|haz clic|ingresa aqu[ií]|bloquead|suspendid|paquete retenido");
+        "ganaste|ganador|premio|acreditaron|acreditad|tu saldo|reactiva|canjea|sorteo|pr[eé]stamo|cr[eé]dito aprobado|oferta|descuento|casino|apuesta|bono|haz clic|ingresa aqu[ií]|bloquead|suspendid|paquete retenido");
     private static final Pattern ENLACE = Pattern.compile("https?://|www\\.|bit\\.ly|\\b[a-z0-9-]+\\.(com|net|xyz|top|info|link|click)\\b");
 
     /** SMS de un número desconocido con enlace y palabras de gancho. Nunca oculta códigos ni claves. */
