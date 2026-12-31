@@ -12,7 +12,7 @@
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
-    <application android:label="CeroSpam" android:icon="@drawable/logo" android:theme="@style/Tema" android:allowBackup="false">
+    <application android:label="CeroSpam" android:icon="@drawable/logo" android:theme="@style/Tema" android:allowBackup="false" android:supportsRtl="true">
         <!-- ID de prueba de Google: cambiar por el ID de la app en AdMob -->
         <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-3940256099942544~3347511713" />

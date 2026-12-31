@@ -20,7 +20,6 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import java.util.Locale;
 
 /** Muestra y dice quién está llamando, encima de la pantalla de llamada. */
 final class Aviso {
@@ -44,10 +43,11 @@ final class Aviso {
         Context c = contexto.getApplicationContext();
         HILO.post(() -> {
             quitarAhora(c);
+            Idioma.cargar(c);
             String titulo = nombre != null ? nombre : sospechoso ? "Posible spam" : "Número desconocido";
-            String frase = nombre != null ? "Te está llamando " + nombre
-                    : sospechoso ? "Te está llamando posible spam, te sugiero bloquearlo"
-                    : "Te está llamando un número desconocido";
+            String frase = nombre != null ? Idioma.t("Te está llamando %s", nombre)
+                    : Idioma.t(sospechoso ? "Te está llamando posible spam, te sugiero bloquearlo"
+                    : "Te está llamando un número desconocido");
             if (Settings.canDrawOverlays(c)) dibujar(c, numero, nombre, titulo, nombre == null && !sospechoso && !numero.isEmpty()
                     ? "No está en tus contactos · sin verificar" : null, sospechoso, null);
             HILO.postDelayed(() -> quitarAhora(c), 90000);   // por si el teléfono no avisa que terminó
@@ -79,7 +79,7 @@ final class Aviso {
                 if (contacto != null) return;
                 HILO.removeCallbacks(sinNombre);
                 if (voz != null) { voz.shutdown(); voz = null; }
-                hablar(c, "Te está llamando " + perfil[0] + ", no está en tus contactos");
+                hablar(c, Idioma.t("Te está llamando %s, no está en tus contactos", perfil[0]));
             });
         }).start();
     }
@@ -99,7 +99,7 @@ final class Aviso {
     private static void decir(Context c, String frase) {
         voz = new TextToSpeech(c, estado -> {
             if (estado != TextToSpeech.SUCCESS || voz == null) return;
-            voz.setLanguage(new Locale("es", "CL"));
+            voz.setLanguage(Idioma.voz());
             repetir(c, frase, voz);
         });
     }
@@ -148,7 +148,8 @@ final class Aviso {
         arriba.addView(e.texto("CeroSpam · llamada entrante", 13, 0xDDFFFFFF, false));
         if (foto != null) arriba.addView(Foto.circulo(c, e, foto, 104), e.caja(104, 104, 10));
         else arriba.addView(e.avatar(nombre, sospechoso, 76), e.caja(76, 76, 10));
-        TextView t = e.texto(titulo, 28, Color.WHITE, true);
+        TextView t = e.texto("", 28, Color.WHITE, true);
+        t.setText(nombre == null && foto == null ? Idioma.t(titulo) : titulo);   // un nombre no se traduce
         t.setGravity(Gravity.CENTER);
         arriba.addView(t);
         if (!numero.isEmpty()) arriba.addView(e.texto(numero, 16, 0xDDFFFFFF, false));
@@ -177,6 +178,7 @@ final class Aviso {
         tarjeta.addView(fila, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout marco = e.columna();
+        marco.setLayoutDirection(Idioma.derechaAIzquierda() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         marco.setPadding(e.dp(12), 0, e.dp(12), 0);
         marco.addView(tarjeta, new LinearLayout.LayoutParams(-1, -2));
 

@@ -32,7 +32,7 @@ final class Estilo {
 
     TextView texto(String t, int tam, int color, boolean negrita) {
         TextView v = new TextView(c);
-        v.setText(t);
+        v.setText(Idioma.t(t));
         v.setTextSize(tam);
         v.setTextColor(color);
         if (negrita) v.setTypeface(null, Typeface.BOLD);

@@ -193,7 +193,7 @@ final class Nube {
         if (m.contains("TOO_MANY")) throw new IOException("Demasiados intentos. Espera un rato");
         if (m.contains("OPERATION_NOT_ALLOWED") || m.contains("CONFIGURATION_NOT_FOUND"))
             throw new IOException("Falta activar Correo/contraseña en Firebase");
-        throw new IOException("No se pudo (error " + r.estado + ")");
+        throw new IOException(Idioma.t("No se pudo (error %s)", r.estado));
     }
 
     static JSONObject leerDocumento(String url, String token) throws IOException {
@@ -265,7 +265,7 @@ final class Nube {
     private static void revisar(Respuesta r) throws IOException {
         if (r.estado == 403) throw new IOException("Faltan las reglas en Firestore");
         if (r.estado == 404) throw new IOException("Falta crear la base de datos en Firestore");
-        if (r.estado >= 400) throw new IOException("Firebase respondió con error " + r.estado);
+        if (r.estado >= 400) throw new IOException(Idioma.t("Firebase respondió con error %s", r.estado));
     }
 
     private static Respuesta pedir(String metodo, String url, String token, String tipo, byte[] cuerpo) throws IOException {

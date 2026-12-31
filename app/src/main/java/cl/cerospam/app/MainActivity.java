@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Idioma.cargar(this);
         e = new Estilo(this);
         pantalla = e.columna();
         pantalla.setFitsSystemWindows(true);
@@ -194,8 +195,8 @@ public class MainActivity extends Activity {
         callar();
         saludo = new TextToSpeech(this, estado -> {
             if (estado != TextToSpeech.SUCCESS || saludo == null) return;
-            saludo.setLanguage(new Locale("es", "CL"));
-            saludo.speak("Bienvenido a Cero Spam. Por favor, regístrate y disfruta de la libertad que te mereces.",
+            saludo.setLanguage(Idioma.voz());
+            saludo.speak(Idioma.t("Bienvenido a Cero Spam. Por favor, regístrate y disfruta de la libertad que te mereces."),
                     TextToSpeech.QUEUE_FLUSH, null, "bienvenida");
         });
     }
@@ -227,7 +228,7 @@ public class MainActivity extends Activity {
     private void formularioRegistro(LinearLayout t) {
         t.addView(e.texto("Registra tu número", 22, TEXTO, true));
         circuloFoto = new FrameLayout(this);
-        circuloFoto.setContentDescription("Subir tu foto");
+        circuloFoto.setContentDescription(Idioma.t("Subir tu foto"));
         LinearLayout.LayoutParams centrado = e.caja(104, 104, 10);
         centrado.gravity = Gravity.CENTER_HORIZONTAL;
         t.addView(circuloFoto, centrado);
@@ -244,7 +245,7 @@ public class MainActivity extends Activity {
         bandera.setPadding(e.dp(4), 0, e.dp(10), 0);
         linea.addView(bandera);
         EditText numero = new EditText(this);
-        numero.setHint("Tu número");
+        numero.setHint(Idioma.t("Tu número"));
         numero.setInputType(InputType.TYPE_CLASS_PHONE);
         linea.addView(numero, e.parte());
         t.addView(linea);
@@ -337,6 +338,7 @@ public class MainActivity extends Activity {
     // ===== PANTALLA PRINCIPAL =====
     private void dibujar() {
         pantalla.removeAllViews();
+        pantalla.setLayoutDirection(Idioma.derechaAIzquierda() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         if (!Perfil.registrado(this) && !Datos.prefs(this).getBoolean("sin_registro", false)) {
             if (Datos.prefs(this).getBoolean("bienvenida_vista", false)) registro();
             else bienvenida();
@@ -356,7 +358,7 @@ public class MainActivity extends Activity {
             FrameLayout marcar = new FrameLayout(this);
             marcar.setBackground(e.degradado(VERDE, NOCHE, 34));
             marcar.setElevation(e.dp(6));
-            marcar.setContentDescription("Marcar un número");
+            marcar.setContentDescription(Idioma.t("Marcar un número"));
             marcar.addView(e.icono(R.drawable.ic_teclado, Color.WHITE),
                     new FrameLayout.LayoutParams(e.dp(32), e.dp(32), Gravity.CENTER));
             marcar.setOnClickListener(v -> abrir(new Intent(Intent.ACTION_DIAL)));
@@ -446,7 +448,7 @@ public class MainActivity extends Activity {
 
         if (pestana == 0) {
             EditText buscar = new EditText(this);
-            buscar.setHint("🔍  Buscar contacto o número...");
+            buscar.setHint(Idioma.t("🔍  Buscar contacto o número..."));
             buscar.setText(busqueda);
             buscar.setTextSize(16);
             buscar.setSingleLine();
@@ -492,7 +494,9 @@ public class MainActivity extends Activity {
             col.setGravity(Gravity.CENTER_HORIZONTAL);
             col.setPadding(0, e.dp(10), 0, e.dp(8));
             col.addView(e.icono(iconos[i], si ? VERDE : GRIS), new LinearLayout.LayoutParams(e.dp(24), e.dp(24)));
-            col.addView(e.texto(nombres[i], 12, si ? VERDE : GRIS, si));
+            TextView rotulo = e.texto(nombres[i], 11, si ? VERDE : GRIS, si);
+            rotulo.setSingleLine();
+            col.addView(rotulo);
             col.setOnClickListener(v -> { pestana = n; dibujar(); });
             menu.addView(col, e.parte());
         }
@@ -585,7 +589,7 @@ public class MainActivity extends Activity {
             String tipo = r.bloqueado ? "⊘ Bloqueado" : perdida ? "↙ Perdida"
                     : r.tipo == CallLog.Calls.OUTGOING_TYPE ? "↗ Saliente"
                     : r.tipo == CallLog.Calls.INCOMING_TYPE ? "↙ Entrante" : "⊘ Rechazada";
-            View v = fila(r.nombre, r.bloqueado, titulo, tipo + "  •  " + fecha(r.fecha),
+            View v = fila(r.nombre, r.bloqueado, titulo, Idioma.t(tipo) + "  •  " + fecha(r.fecha),
                     r.bloqueado || perdida ? ROJO : GRIS, R.drawable.ic_telefono,
                     () -> llamar(r.numero), () -> verFicha(r.numero, r.nombre));
             boolean mal = r.bloqueado || r.nombre == null;
@@ -655,10 +659,11 @@ public class MainActivity extends Activity {
         barra.addView(atras, new LinearLayout.LayoutParams(e.dp(42), e.dp(40)));
         arriba.addView(barra, new LinearLayout.LayoutParams(-1, -2));
         arriba.addView(e.avatar(nombre, bloqueado, 100), e.caja(100, 100, 4));
-        TextView t = e.texto(nombre != null ? nombre : numero, 28, Color.WHITE, true);
+        TextView t = e.texto("", 28, Color.WHITE, true);
+        t.setText(nombre != null ? nombre : numero);
         t.setGravity(Gravity.CENTER);
         arriba.addView(t);
-        arriba.addView(e.texto(bloqueado ? (motivo != null ? "Reportado por ti: " + motivo : "Bloqueado")
+        arriba.addView(e.texto(bloqueado ? (motivo != null ? Idioma.t("Reportado por ti: %s", Idioma.motivo(motivo)) : "Bloqueado")
                 : nombre != null ? "En tus contactos" : "Número desconocido", 14, 0xDDFFFFFF, false));
         col.addView(arriba);
 
@@ -698,42 +703,43 @@ public class MainActivity extends Activity {
     /** Persona conocida: se bloquea solo para mí. Spam: además avisa a todos. */
     private void preguntarBloqueo(String numero) {
         String[] opciones = {"Es una persona (solo para mí)", "Es spam (avisar a todos)"};
-        new AlertDialog.Builder(this).setTitle("¿A quién bloqueas?")
-                .setItems(opciones, (d, i) -> {
+        new AlertDialog.Builder(this).setTitle(Idioma.t("¿A quién bloqueas?"))
+                .setItems(Arrays.stream(opciones).map(Idioma::t).toArray(String[]::new), (d, i) -> {
                     if (i == 1) { reportar(numero); return; }
                     Datos.bloquearSoloAqui(this, numero);
                     aviso("Bloqueaste a una persona. Solo para ti");
                     dibujar();
                 })
-                .setNegativeButton("Cancelar", null).show();
+                .setNegativeButton(Idioma.t("Cancelar"), null).show();
     }
 
     private void reportar(String numero) {
         if (Comunidad.moderador(this)) { reportado(numero, "Spam"); return; }
         String[] motivos = {"Cobranza", "Estafa", "Publicidad o ventas", "Otro spam"};
-        new AlertDialog.Builder(this).setTitle("¿Qué tipo de spam es?")
-                .setItems(motivos, (d, i) -> {
+        new AlertDialog.Builder(this).setTitle(Idioma.t("¿Qué tipo de spam es?"))
+                .setItems(Arrays.stream(motivos).map(Idioma::t).toArray(String[]::new), (d, i) -> {
                     if (i == 0) pedirEmpresa(numero);
                     else reportado(numero, motivos[i]);
                 })
-                .setNegativeButton("Cancelar", null).show();
+                .setNegativeButton(Idioma.t("Cancelar"), null).show();
     }
 
     private void pedirEmpresa(String numero) {
         LinearLayout f = e.columna();
         f.setPadding(e.dp(20), e.dp(8), e.dp(20), 0);
         EditText nombre = campo(f, "Ej: Autofin (opcional)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        new AlertDialog.Builder(this).setTitle("¿Quién está cobrando?").setView(f)
-                .setPositiveButton("Reportar", (d, w) -> {
+        new AlertDialog.Builder(this).setTitle(Idioma.t("¿Quién está cobrando?")).setView(f)
+                .setPositiveButton(Idioma.t("Reportar"), (d, w) -> {
                     String n = nombre.getText().toString().trim();
                     reportado(numero, n.isEmpty() ? "Cobranza" : "Cobranza · " + n);
                 })
-                .setNegativeButton("Cancelar", null).show();
+                .setNegativeButton(Idioma.t("Cancelar"), null).show();
     }
 
     private void reportado(String numero, String motivo) {
         Datos.reportar(this, numero, motivo);
-        aviso("Bloqueaste spam: " + motivo);
+        borrador = "";   // el mensaje reportado no queda escrito
+        aviso(Idioma.t("Bloqueaste spam: %s", Idioma.motivo(motivo)));
         dibujar();
     }
 
@@ -755,8 +761,8 @@ public class MainActivity extends Activity {
         texto.setMinLines(5);
         texto.setGravity(Gravity.TOP);
         texto.setText(borrador);
-        String codigo = Datos.codigoPais(this), valido = codigo.equals("+56") ? "celular +569" : "número " + codigo;
-        EditText de = cuadro(revisar, "Quién lo envió, ej: " + (codigo.equals("+56") ? "+569..." : codigo + "..."),
+        String codigo = Datos.codigoPais(this), valido = codigo.equals("+56") ? Idioma.t("celular +569") : Idioma.t("número %s", codigo);
+        EditText de = cuadro(revisar, Idioma.t("Quién lo envió, ej: %s", codigo.equals("+56") ? "+569..." : codigo + "..."),
                 InputType.TYPE_CLASS_PHONE);
         TextView resultado = e.texto("", 15, TEXTO, true);
         revisar.addView(boton("Revisar mensaje", () -> {
@@ -765,14 +771,14 @@ public class MainActivity extends Activity {
             if (Aviso.contacto(this, remitente) == null && Reglas.remitenteSpam(remitente, codigo)) {
                 Datos.bloquearAutomatico(this, remitente);
                 resultado.setTextColor(ROJO);
-                resultado.setText("⛔ SPAM: no viene de un " + valido + ". Quedó bloqueado en CeroSpam. "
-                        + "No abras el enlace. Para no recibir más SMS, bloquéalo también en tu app de Mensajes.");
+                resultado.setText(Idioma.t("⛔ SPAM: no viene de un %s. Quedó bloqueado en CeroSpam. "
+                        + "No abras el enlace. Para no recibir más SMS, bloquéalo también en tu app de Mensajes.", valido));
                 return;
             }
             boolean malo = Reglas.textoSospechoso(borrador);
             resultado.setTextColor(malo ? ROJO : GRIS);
-            resultado.setText(malo ? "⚠ Parece una estafa. No abras el enlace."
-                    : "No encontré señales claras. Igual no des claves ni dinero.");
+            resultado.setText(Idioma.t(malo ? "⚠ Parece una estafa. No abras el enlace."
+                    : "No encontré señales claras. Igual no des claves ni dinero."));
         }), margen());
         revisar.addView(resultado);
         Button reportar = boton("REPORTAR Y BLOQUEAR A TODOS", () -> {
@@ -784,8 +790,8 @@ public class MainActivity extends Activity {
         revisar.addView(reportar, margen());
         revisar.addView(e.texto(Comunidad.moderador(this) ? "Eres moderador: tu reporte bloquea para todos al instante."
                 : "Se bloquea para todos cuando 3 personas con cuenta lo reportan.", 12, GRIS, false));
-        revisar.addView(e.texto("Un SMS que no venga de un " + valido + " se marca como spam. Ojo: algunos bancos "
-                + "envían sus claves desde números cortos.", 12, GRIS, false));
+        revisar.addView(e.texto(Idioma.t("Un SMS que no venga de un %s se marca como spam. Ojo: algunos bancos "
+                + "envían sus claves desde números cortos.", valido), 12, GRIS, false));
         contenido.addView(revisar, margen());
         anuncio(contenido, 1, AdSize.LARGE_BANNER);
     }
@@ -802,7 +808,7 @@ public class MainActivity extends Activity {
         if (!mios.isEmpty()) {
             titulo("Reportados por ti");
             LinearLayout t = tarjeta();
-            for (String n : mios) bloqueado(t, n, "Permanente  •  " + Datos.motivo(this, n), () -> desbloquear(n));
+            for (String n : mios) bloqueado(t, n, Idioma.t("Permanente  •  %s", Idioma.motivo(Datos.motivo(this, n))), () -> desbloquear(n));
             contenido.addView(t, margen());
         }
         if (!propios.isEmpty()) {
@@ -818,7 +824,7 @@ public class MainActivity extends Activity {
     private void bloqueado(LinearLayout donde, String numero, String detalle, Runnable desbloquear) {
         String nombre = Aviso.contacto(this, numero);
         LinearLayout f = (LinearLayout) fila(nombre, nombre == null, nombre != null ? nombre : numero,
-                nombre != null ? numero + "  •  " + detalle : detalle, GRIS, R.drawable.ic_listo, () -> {},
+                nombre != null ? numero + "  •  " + Idioma.t(detalle) : detalle, GRIS, R.drawable.ic_listo, () -> {},
                 () -> verFicha(numero, nombre));
         f.removeViewAt(f.getChildCount() - 1);
         if (desbloquear != null) {
@@ -834,7 +840,7 @@ public class MainActivity extends Activity {
     /** Campo de texto con borde. */
     private EditText cuadro(LinearLayout donde, String pista, int tipo) {
         EditText c = new EditText(this);
-        c.setHint(pista);
+        c.setHint(Idioma.t(pista));
         c.setInputType(tipo);
         c.setTextSize(15);
         android.graphics.drawable.GradientDrawable borde = e.redondo(Color.WHITE, 8);
@@ -848,14 +854,18 @@ public class MainActivity extends Activity {
     }
 
     private void desbloquear(String n) {
-        new AlertDialog.Builder(this).setTitle("¿Desbloquear " + n + "?")
-                .setMessage("Se desbloquea solo en tu teléfono. El reporte queda en la base de datos.")
-                .setPositiveButton("Desbloquear", (d, i) -> { Datos.desbloquear(this, n); dibujar(); })
-                .setNegativeButton("Cancelar", null).show();
+        new AlertDialog.Builder(this).setTitle(Idioma.t("¿Desbloquear %s?", n))
+                .setMessage(Idioma.t("Se desbloquea solo en tu teléfono. El reporte queda en la base de datos."))
+                .setPositiveButton(Idioma.t("Desbloquear"), (d, i) -> { Datos.desbloquear(this, n); dibujar(); })
+                .setNegativeButton(Idioma.t("Cancelar"), null).show();
     }
 
     // ===== AJUSTES: ayuda, registro, cuenta y opciones =====
     private void ajustes() {
+        String elegido = Datos.prefs(this).getString("idioma", "");
+        int actual = Arrays.asList(Idioma.CODIGOS).indexOf(elegido);
+        activar("🌐  " + Idioma.t("Idioma") + ": " + (actual < 0 ? Idioma.t("Automático (según el teléfono)")
+                : Idioma.NOMBRES[actual]), this::elegirIdioma);
         LinearLayout yo = tarjeta();
         yo.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
         formularioRegistro(yo);
@@ -880,8 +890,23 @@ public class MainActivity extends Activity {
         contenido.addView(respaldo, margen());
     }
 
+    private void elegirIdioma() {
+        String[] opciones = new String[Idioma.NOMBRES.length + 1];
+        opciones[0] = Idioma.t("Automático (según el teléfono)");
+        System.arraycopy(Idioma.NOMBRES, 0, opciones, 1, Idioma.NOMBRES.length);
+        int marcado = Arrays.asList(Idioma.CODIGOS).indexOf(Datos.prefs(this).getString("idioma", "")) + 1;
+        new AlertDialog.Builder(this).setTitle(Idioma.t("Idioma"))
+                .setSingleChoiceItems(opciones, marcado, (d, i) -> {
+                    Datos.prefs(this).edit().putString("idioma", i == 0 ? "" : Idioma.CODIGOS[i - 1]).apply();
+                    Idioma.cargar(this);
+                    d.dismiss();
+                    dibujar();
+                })
+                .setNegativeButton(Idioma.t("Cancelar"), null).show();
+    }
+
     private void explicar(String titulo, String texto) {
-        new AlertDialog.Builder(this).setTitle(titulo).setMessage(texto).setPositiveButton("Cerrar", null).show();
+        new AlertDialog.Builder(this).setTitle(Idioma.t(titulo)).setMessage(Idioma.t(texto)).setPositiveButton(Idioma.t("Cerrar"), null).show();
     }
 
     private void eliminarCuenta() {
@@ -910,13 +935,13 @@ public class MainActivity extends Activity {
         LinearLayout f = e.columna();
         f.setPadding(e.dp(20), e.dp(8), e.dp(20), 0);
         EditText codigo = campo(f, "Escribe tu código", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
-        new AlertDialog.Builder(this).setTitle("Activar código promocional").setView(f)
-                .setPositiveButton("Activar", (d, w) -> {
+        new AlertDialog.Builder(this).setTitle(Idioma.t("Activar código promocional")).setView(f)
+                .setPositiveButton(Idioma.t("Activar"), (d, w) -> {
                     String c = codigo.getText().toString().trim().toUpperCase().replaceAll("[^A-Z0-9-]", "");
                     if (c.length() < 6) { aviso("Ese código no es válido"); return; }
                     enLaNube(() -> Regalo.activar(this, c), "¡Código activado! Premium desbloqueado");
                 })
-                .setNegativeButton("Cancelar", null).show();
+                .setNegativeButton(Idioma.t("Cancelar"), null).show();
     }
 
     // ===== MI CUENTA: respaldo en la nube =====
@@ -953,10 +978,10 @@ public class MainActivity extends Activity {
         } else {
             t.addView(e.texto(conectado, 14, GRIS, false));
             t.addView(boton("Guardar contactos en la nube", () -> new AlertDialog.Builder(this)
-                    .setTitle("¿Reemplazar tu respaldo?")
-                    .setMessage("Se guardarán los contactos de este teléfono. Si es un teléfono nuevo, recupera primero.")
-                    .setPositiveButton("Guardar", (d, i) -> subirRespaldo())
-                    .setNegativeButton("Cancelar", null).show()), margen());
+                    .setTitle(Idioma.t("¿Reemplazar tu respaldo?"))
+                    .setMessage(Idioma.t("Se guardarán los contactos de este teléfono. Si es un teléfono nuevo, recupera primero."))
+                    .setPositiveButton(Idioma.t("Guardar"), (d, i) -> subirRespaldo())
+                    .setNegativeButton(Idioma.t("Cancelar"), null).show()), margen());
             t.addView(boton("Recuperar de la nube", () -> startActivityForResult(
                     new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                             .setType("text/x-vcard").putExtra(Intent.EXTRA_TITLE, "contactos-recuperados.vcf"), 7)), margen());
@@ -966,12 +991,12 @@ public class MainActivity extends Activity {
             }), margen());
             t.addView(boton("Activar código promocional", this::pedirCodigo), margen());
             Button eliminar = boton("Eliminar mi cuenta", () -> new AlertDialog.Builder(this)
-                    .setTitle("¿Eliminar tu cuenta?")
-                    .setMessage("Se borran tu correo, tu respaldo de contactos, tu nombre y foto "
+                    .setTitle(Idioma.t("¿Eliminar tu cuenta?"))
+                    .setMessage(Idioma.t("Se borran tu correo, tu respaldo de contactos, tu nombre y foto "
                             + "registrados y tus bloqueos en este teléfono. Los contactos del teléfono no se tocan. "
-                            + "Los números que reportaste quedan en la base de datos. No se puede deshacer.")
-                    .setPositiveButton("Eliminar", (d, w) -> eliminarCuenta())
-                    .setNegativeButton("Cancelar", null).show());
+                            + "Los números que reportaste quedan en la base de datos. No se puede deshacer."))
+                    .setPositiveButton(Idioma.t("Eliminar"), (d, w) -> eliminarCuenta())
+                    .setNegativeButton(Idioma.t("Cancelar"), null).show());
             eliminar.setBackground(e.redondo(ROJO, 14));
             t.addView(eliminar, margen());
         }
@@ -1009,7 +1034,7 @@ public class MainActivity extends Activity {
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             int[] n = copiarContactos(o);
             if (n[0] == 0) throw new IOException("No hay contactos para guardar");
-            if (n[1] > 0) throw new IOException("No se guardó: fallaron " + n[1] + " contactos");
+            if (n[1] > 0) throw new IOException(Idioma.t("No se guardó: fallaron %s contactos", n[1]));
             Nube.subir(this, o.toByteArray());
         }, "Contactos guardados en la nube");
     }
@@ -1035,7 +1060,7 @@ public class MainActivity extends Activity {
     private void respaldar(Uri destino) {
         try (OutputStream salida = getContentResolver().openOutputStream(destino, "wt")) {
             int[] n = copiarContactos(salida);
-            aviso("Respaldo guardado: " + n[0] + " contactos" + (n[1] > 0 ? ". No se pudieron copiar " + n[1] : ""));
+            aviso(Idioma.t("Respaldo guardado: %s contactos", n[0]) + (n[1] > 0 ? Idioma.t(". No se pudieron copiar %s", n[1]) : ""));
         } catch (IOException | RuntimeException x) {
             aviso("No se pudo guardar el respaldo");
         }
@@ -1084,10 +1109,10 @@ public class MainActivity extends Activity {
         if (estado == Comunidad.DE_POR_VIDA) {
             Nube.salir(this);
             alertaAbierta = true;
-            new AlertDialog.Builder(this).setTitle("⛔ Número bloqueado de por vida")
-                    .setMessage("Después de la advertencia, este número volvió a ser reportado como spam. "
-                            + "El número y la cuenta de este correo quedan bloqueados.")
-                    .setPositiveButton("Entendido", null)
+            new AlertDialog.Builder(this).setTitle(Idioma.t("⛔ Número bloqueado de por vida"))
+                    .setMessage(Idioma.t("Después de la advertencia, este número volvió a ser reportado como spam. "
+                            + "El número y la cuenta de este correo quedan bloqueados."))
+                    .setPositiveButton(Idioma.t("Entendido"), null)
                     .setOnDismissListener(d -> { alertaAbierta = false; dibujar(); }).show();
             return;
         }
@@ -1099,11 +1124,11 @@ public class MainActivity extends Activity {
                 + "más lo reportan, el número y tu correo quedan bloqueados de por vida.", 15, TEXTO, false));
         EditText razon = campo(caja, "Explica por qué no es spam", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         CheckBox acepto = new CheckBox(this);
-        acepto.setText("Declaro que no lo usaré para spam y acepto la advertencia");
+        acepto.setText(Idioma.t("Declaro que no lo usaré para spam y acepto la advertencia"));
         caja.addView(acepto);
         alertaAbierta = true;
-        AlertDialog d = new AlertDialog.Builder(this).setTitle("⚠ Alerta de spam").setView(caja)
-                .setPositiveButton("Registrar", null).setNegativeButton("Ahora no", null)
+        AlertDialog d = new AlertDialog.Builder(this).setTitle(Idioma.t("⚠ Alerta de spam")).setView(caja)
+                .setPositiveButton(Idioma.t("Registrar"), null).setNegativeButton(Idioma.t("Ahora no"), null)
                 .setOnDismissListener(x -> alertaAbierta = false).create();
         d.show();
         d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
@@ -1141,7 +1166,9 @@ public class MainActivity extends Activity {
         f.addView(e.avatar(nombre, spam, 46));
         LinearLayout textos = e.columna();
         textos.setPadding(e.dp(14), 0, 0, 0);
-        textos.addView(e.texto(titulo, 17, TEXTO, false));
+        TextView principal = e.texto("", 17, TEXTO, false);
+        principal.setText(titulo);   // nombre o número: no se traduce
+        textos.addView(principal);
         textos.addView(e.texto(detalle, 13, color, false));
         f.addView(textos, e.parte());
         ImageView i = e.icono(icono, GRIS);
@@ -1158,7 +1185,7 @@ public class MainActivity extends Activity {
 
     private Button boton(String t, Runnable alTocar) {
         Button b = new Button(this);
-        b.setText(t);
+        b.setText(Idioma.t(t));
         b.setAllCaps(false);
         b.setTextColor(Color.WHITE);
         b.setBackground(e.redondo(VERDE, 14));
@@ -1168,7 +1195,7 @@ public class MainActivity extends Activity {
 
     private EditText campo(LinearLayout donde, String pista, int tipo) {
         EditText c = new EditText(this);
-        c.setHint(pista);
+        c.setHint(Idioma.t(pista));
         c.setInputType(tipo);
         donde.addView(c);
         return c;
@@ -1189,7 +1216,7 @@ public class MainActivity extends Activity {
 
     private void interruptor(LinearLayout donde, String etiqueta, String clave, boolean inicial) {
         Switch s = new Switch(this);
-        s.setText(etiqueta);
+        s.setText(Idioma.t(etiqueta));
         s.setPadding(0, e.dp(12), 0, e.dp(12));
         s.setChecked(Datos.prefs(this).getBoolean(clave, inicial));
         s.setOnCheckedChangeListener((v, si) -> Datos.prefs(this).edit().putBoolean(clave, si).apply());
@@ -1224,6 +1251,6 @@ public class MainActivity extends Activity {
     }
 
     private void aviso(String t) {
-        Toast.makeText(this, t, Toast.LENGTH_LONG).show();
+        Toast.makeText(this, Idioma.t(t), Toast.LENGTH_LONG).show();
     }
 }
