@@ -90,7 +90,21 @@ public class MainActivity extends Activity {
         super.onResume();
         dibujar();
         revisarMiNumero();
-        Comunidad.enSegundoPlano(this);
+        actualizarCifras();
+    }
+
+    /** Sincroniza con la base de datos y, si cambiaron los totales, redibuja la pantalla principal. */
+    private void actualizarCifras() {
+        new Thread(() -> {
+            String antes = cifrasActuales();
+            try { Comunidad.sincronizar(this); } catch (Exception x) { return; }   // se reintenta después
+            if (!antes.equals(cifrasActuales()))
+                runOnUiThread(() -> { if (!isFinishing() && pestana == 0 && detalle == null) dibujar(); });
+        }).start();
+    }
+
+    private String cifrasActuales() {
+        return Comunidad.numeros(this).size() + "/" + Datos.prefs(this).getInt("bd_reportados", -1);
     }
 
     @Override
@@ -421,8 +435,10 @@ public class MainActivity extends Activity {
             LinearLayout cifras = new LinearLayout(this);
             cifras.setPadding(0, e.dp(14), 0, 0);
             boolean activo = getSystemService(RoleManager.class).isRoleHeld(RoleManager.ROLE_CALL_SCREENING);
-            cifra(cifras, String.valueOf(Datos.prefs(this).getInt("total_bloqueadas", 0)), "bloqueadas");
-            cifra(cifras, String.valueOf(Datos.reportados(this).size()), "reportadas");
+            // Totales de la base de datos común; sin sesión iniciada no se pueden consultar
+            boolean datos = Nube.correo(this) != null && Datos.prefs(this).contains("bd_reportados");
+            cifra(cifras, datos ? String.valueOf(Comunidad.numeros(this).size()) : "–", "bloqueados");
+            cifra(cifras, datos ? String.valueOf(Datos.prefs(this).getInt("bd_reportados", 0)) : "–", "reportados");
             cifra(cifras, activo ? "✓" : "✕", activo ? "protegido" : "sin activar");
             barra.addView(cifras);
         }
@@ -453,8 +469,11 @@ public class MainActivity extends Activity {
         c.setGravity(Gravity.CENTER_HORIZONTAL);
         c.setBackground(e.redondo(0x29FFFFFF, 16));
         c.setPadding(0, e.dp(8), 0, e.dp(8));
-        c.addView(e.texto(valor, 20, Color.WHITE, true));
-        c.addView(e.texto(nombre, 12, 0xDDFFFFFF, false));
+        TextView v = e.texto(valor, 20, Color.WHITE, true), n = e.texto(nombre, 12, 0xDDFFFFFF, false);
+        v.setGravity(Gravity.CENTER);
+        n.setGravity(Gravity.CENTER);
+        c.addView(v);
+        c.addView(n);
         LinearLayout.LayoutParams p = e.parte();
         p.setMargins(e.dp(4), 0, e.dp(4), 0);
         donde.addView(c, p);
@@ -1092,7 +1111,7 @@ public class MainActivity extends Activity {
                 dibujar();
                 if (m.equals("Sesión iniciada")) {
                     revisarMiNumero();
-                    Comunidad.enSegundoPlano(this);
+                    actualizarCifras();
                 }
             });
         }).start();

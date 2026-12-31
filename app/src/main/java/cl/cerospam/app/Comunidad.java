@@ -101,7 +101,8 @@ final class Comunidad {
         if (Nube.correo(c) == null) return;
         synchronized (TURNO) {
             Set<String> pendientes = new HashSet<>(Datos.prefs(c).getStringSet("por_enviar", new HashSet<>()));
-            boolean toca = System.currentTimeMillis() - Datos.prefs(c).getLong("comunidad_fecha", 0) > CADA;
+            boolean toca = System.currentTimeMillis() - Datos.prefs(c).getLong("comunidad_fecha", 0) > CADA
+                    || !Datos.prefs(c).contains("bd_reportados") || !pendientes.isEmpty();
             boolean sucio = Datos.prefs(c).getBoolean("bloqueos_sucios", false)
                     || !Datos.prefs(c).getBoolean("fb_restaurado", false);
             if (pendientes.isEmpty() && !toca && !sucio) return;
@@ -246,6 +247,13 @@ final class Comunidad {
                 if (d != null) lista.add(d.getString("name").substring(d.getString("name").lastIndexOf('/') + 1));
             }
         } catch (IOException x) { /* faltan las reglas nuevas: queda la lista de 3 reportes */ }
+        // Cuántos números hay reportados en la base de datos (con al menos un reporte vigente)
+        int reportados = Nube.contar(yo.token, new JSONObject()
+                .put("from", new JSONArray().put(new JSONObject().put("collectionId", "reportes")))
+                .put("where", new JSONObject().put("fieldFilter", new JSONObject()
+                        .put("field", new JSONObject().put("fieldPath", "total")).put("op", "GREATER_THAN_OR_EQUAL")
+                        .put("value", new JSONObject().put("integerValue", "1")))));
+        Datos.prefs(c).edit().putInt("bd_reportados", reportados).apply();
         Datos.prefs(c).edit().putStringSet("comunidad", lista).putLong("comunidad_fecha", System.currentTimeMillis()).apply();
     }
 

@@ -225,6 +225,21 @@ final class Nube {
         catch (JSONException x) { throw new IOException("Respuesta no válida"); }
     }
 
+    /** Cuántos documentos cumplen la consulta, sin descargarlos. */
+    static int contar(String token, JSONObject consulta) throws IOException {
+        try {
+            JSONObject cuerpo = new JSONObject().put("structuredAggregationQuery", new JSONObject()
+                    .put("structuredQuery", consulta)
+                    .put("aggregations", new org.json.JSONArray().put(new JSONObject()
+                            .put("alias", "n").put("count", new JSONObject()))));
+            Respuesta r = pedir("POST", RAIZ.substring(0, RAIZ.length() - 1) + ":runAggregationQuery", token,
+                    "application/json", cuerpo.toString().getBytes(StandardCharsets.UTF_8));
+            revisar(r);
+            return new org.json.JSONArray(r.texto).getJSONObject(0).getJSONObject("result")
+                    .getJSONObject("aggregateFields").getJSONObject("n").getInt("integerValue");
+        } catch (JSONException x) { throw new IOException("Respuesta no válida"); }
+    }
+
     static JSONObject listar(String url, String token) throws IOException {
         Respuesta r = pedir("GET", url, token, null, null);
         revisar(r);
