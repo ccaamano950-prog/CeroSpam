@@ -286,37 +286,7 @@ public class MainActivity extends Activity {
         campo.setSelection(campo.length());
     }
 
-    // ===== APPS HERMANAS: se muestran una sola vez, al registrarse =====
-    private void hermanas() {
-        LinearLayout barra = e.columna();
-        barra.setBackground(cabecera(VERDE, NOCHE));
-        barra.setPadding(e.dp(20), e.dp(26), e.dp(20), e.dp(18));
-        TextView titulo = e.texto("¡Ya estás registrado!", 22, Color.WHITE, true);
-        titulo.setGravity(Gravity.CENTER);
-        barra.addView(titulo);
-        TextView sub = e.texto("Te invitamos a conocer estas apps hermanas que te pueden interesar", 14, Color.WHITE, false);
-        sub.setGravity(Gravity.CENTER);
-        sub.setPadding(0, e.dp(6), 0, 0);
-        barra.addView(sub);
-        pantalla.addView(barra, new LinearLayout.LayoutParams(-1, -2));
-
-        ScrollView s = new ScrollView(this);
-        LinearLayout t = e.columna();
-        t.setPadding(e.dp(14), e.dp(6), e.dp(14), e.dp(14));
-        appsHermanas(t);
-        s.addView(t);
-        pantalla.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
-
-        Button seguir = boton("Continuar a CeroSpam", () -> {
-            Datos.prefs(this).edit().putBoolean("hermanas", false).putBoolean("hermanas_vistas", true).apply();
-            dibujar();
-        });
-        seguir.setBackground(e.redondo(VERDE, 14));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.setMargins(e.dp(14), e.dp(6), e.dp(14), e.dp(14));
-        pantalla.addView(seguir, p);
-    }
-
+    // ===== APPS HERMANAS: están en la pestaña Familia =====
     private void appsHermanas(LinearLayout donde) {
         hermana(donde, R.drawable.app_tube, "Pulsar Tube", "Plataforma de videos: ver y crear contenido multimedia", "https://ccaamano950-prog.github.io/pulsar-tube/");
         hermana(donde, R.drawable.app_wizzap, "Wizzap", "Mensajería", null);
@@ -358,7 +328,6 @@ public class MainActivity extends Activity {
             else bienvenida();
             return;
         }
-        if (Datos.prefs(this).getBoolean("hermanas", false)) { hermanas(); return; }
         if (detalle != null) { ficha(); return; }
         encabezado();
         FrameLayout centro = new FrameLayout(this);
