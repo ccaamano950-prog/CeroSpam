@@ -110,7 +110,7 @@ final class Comunidad {
             try {
                 boolean jefe = esModerador(c, yo);
                 for (String n : pendientes) {
-                    cambiar(yo, n, true);
+                    cambiar(yo, n);
                     if (jefe) Nube.escribir(fijo(n), yo.token, new JSONObject()
                             .put("uid", new JSONObject().put("stringValue", yo.uid)));
                     enviado(c, n);
@@ -155,6 +155,7 @@ final class Comunidad {
             JSONObject motivos = new JSONObject();
             for (String n : Datos.reportados(c)) motivos.put(n, Datos.prefs(c).getString("motivo_" + n, "Spam"));
             JSONObject lista = new JSONObject().put("propios", new JSONArray(Datos.propios(c))).put("reportados", motivos)
+                    .put("permitidos", new JSONArray(Datos.prefs(c).getStringSet("permitidos", new HashSet<>())))
                     .put("automaticos", new JSONArray(Datos.prefs(c).getStringSet("automaticos", new HashSet<>())));
             Nube.escribir(url, yo.token, new JSONObject().put("lista",
                     new JSONObject().put("stringValue", lista.toString())));
@@ -186,6 +187,14 @@ final class Comunidad {
     private static void restaurarBloqueos(Context c, JSONObject lista) throws JSONException {
         Set<String> prefijos = Datos.prefijos(c), reportados = Datos.reportados(c);
         Set<String> automaticos = new HashSet<>(Datos.prefs(c).getStringSet("automaticos", new HashSet<>()));
+        // Primero lo que desbloqueaste, para no volver a bloquearlo
+        JSONArray d = lista.optJSONArray("permitidos");
+        if (d != null) {
+            Set<String> permitidos = new HashSet<>(Datos.prefs(c).getStringSet("permitidos", new HashSet<>()));
+            for (int i = 0; i < d.length(); i++)
+                if (!prefijos.contains(d.getString(i))) permitidos.add(d.getString(i));
+            Datos.prefs(c).edit().putStringSet("permitidos", permitidos).apply();
+        }
         android.content.SharedPreferences.Editor e = Datos.prefs(c).edit();
         JSONArray p = lista.optJSONArray("propios"), a = lista.optJSONArray("automaticos");
         for (int i = 0; p != null && i < p.length(); i++)
@@ -204,18 +213,12 @@ final class Comunidad {
         Datos.guardarPrefijos(c, prefijos);
     }
 
-    /** Al desbloquear retiro mi reporte. */
-    static void retirar(Context c, String numero) throws IOException {
-        enviado(c, numero);
-        if (Nube.correo(c) == null || !numero.matches("\\+[0-9]{8,15}")) return;
-        try {
-            Nube.Sesion yo = Nube.sesion(c);
-            cambiar(yo, numero, false);
-            if (moderador(c)) Nube.borrar(fijo(numero), yo.token);
-        } catch (JSONException x) { throw new IOException("Respuesta no válida"); }
+    /** Nada se borra de la base de datos: desbloquear solo vale en este teléfono. */
+    static void retirar(Context c, String numero) {
+        enviado(c, numero);   // si el reporte aún no se envió, ya no se envía
     }
 
-    private static void cambiar(Nube.Sesion yo, String numero, boolean sumar) throws IOException, JSONException {
+    private static void cambiar(Nube.Sesion yo, String numero) throws IOException, JSONException {
         String url = Nube.RAIZ + "reportes/" + URLEncoder.encode(numero, "UTF-8");
         JSONObject doc = Nube.leerDocumento(url, yo.token);
         JSONArray antes = doc == null ? null : doc.getJSONObject("quienes").getJSONObject("arrayValue").optJSONArray("values");
@@ -225,8 +228,8 @@ final class Comunidad {
             if (yo.uid.equals(antes.getJSONObject(i).optString("stringValue"))) estaba = true;
             else quienes.put(antes.getJSONObject(i));
         }
-        if (sumar == estaba) return;   // ya está como debe
-        if (sumar) quienes.put(new JSONObject().put("stringValue", yo.uid));
+        if (estaba) return;   // ya lo había reportado
+        quienes.put(new JSONObject().put("stringValue", yo.uid));
         Nube.escribir(url, yo.token, new JSONObject()
                 .put("quienes", new JSONObject().put("arrayValue", new JSONObject().put("values", quienes)))
                 .put("total", new JSONObject().put("integerValue", Integer.toString(quienes.length()))));

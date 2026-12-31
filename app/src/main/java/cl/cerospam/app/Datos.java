@@ -130,9 +130,7 @@ final class Datos {
                 .remove("motivo_" + n).apply();
         cambio(c);
         anotar(c, "Desbloqueaste " + n);
-        new Thread(() -> {
-            try { Comunidad.retirar(c.getApplicationContext(), n); } catch (Exception x) { /* sin conexión */ }
-        }).start();
+        Comunidad.retirar(c, n);
     }
 
     /** País elegido por la persona; si no eligió, el de la red, el chip o el idioma del teléfono. */

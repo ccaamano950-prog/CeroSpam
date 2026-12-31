@@ -2,7 +2,6 @@ package cl.cerospam.app;
 
 import android.content.Context;
 import java.io.IOException;
-import java.util.HashSet;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -13,7 +12,6 @@ final class Cuenta {
     /** Borra los datos en el servidor y luego los del teléfono. false si el nombre registrado no se pudo borrar. */
     static boolean eliminar(Context c) throws IOException, JSONException {
         if (Nube.correo(c) != null) {
-            for (String n : new HashSet<>(Datos.reportados(c))) Comunidad.retirar(c, n);
             Nube.Sesion yo = Nube.sesion(c);
             Nube.borrar(Nube.RAIZ + "usuarios/" + yo.uid + "/datos/bloqueos", yo.token);
             String base = Nube.RAIZ + "usuarios/" + yo.uid + "/respaldo/";

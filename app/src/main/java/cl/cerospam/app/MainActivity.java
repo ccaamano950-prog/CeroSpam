@@ -849,6 +849,7 @@ public class MainActivity extends Activity {
 
     private void desbloquear(String n) {
         new AlertDialog.Builder(this).setTitle("¿Desbloquear " + n + "?")
+                .setMessage("Se desbloquea solo en tu teléfono. El reporte queda en la base de datos.")
                 .setPositiveButton("Desbloquear", (d, i) -> { Datos.desbloquear(this, n); dibujar(); })
                 .setNegativeButton("Cancelar", null).show();
     }
@@ -966,9 +967,9 @@ public class MainActivity extends Activity {
             t.addView(boton("Activar código promocional", this::pedirCodigo), margen());
             Button eliminar = boton("Eliminar mi cuenta", () -> new AlertDialog.Builder(this)
                     .setTitle("¿Eliminar tu cuenta?")
-                    .setMessage("Se borran tu correo, tu respaldo de contactos, tus reportes, tu nombre y foto "
+                    .setMessage("Se borran tu correo, tu respaldo de contactos, tu nombre y foto "
                             + "registrados y tus bloqueos en este teléfono. Los contactos del teléfono no se tocan. "
-                            + "Si apelaste un número, ese registro se conserva. No se puede deshacer.")
+                            + "Los números que reportaste quedan en la base de datos. No se puede deshacer.")
                     .setPositiveButton("Eliminar", (d, w) -> eliminarCuenta())
                     .setNegativeButton("Cancelar", null).show());
             eliminar.setBackground(e.redondo(ROJO, 14));
