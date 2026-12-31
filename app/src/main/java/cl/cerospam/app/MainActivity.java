@@ -303,10 +303,7 @@ public class MainActivity extends Activity {
         ScrollView s = new ScrollView(this);
         LinearLayout t = e.columna();
         t.setPadding(e.dp(14), e.dp(6), e.dp(14), e.dp(14));
-        hermana(t, R.drawable.app_tube, "Pulsar Tube", "Plataforma de videos: ver y crear contenido multimedia", "https://ccaamano950-prog.github.io/pulsar-tube/");
-        hermana(t, R.drawable.app_wizzap, "Wizzap", "Mensajería", null);
-        hermana(t, R.drawable.app_ai, "PULSAR AI", "Inteligencia artificial", "https://pulsar-ai-jxt6.onrender.com");
-        hermana(t, R.drawable.app_tv, "Pulsar TV", "Televisión en vivo", null);
+        appsHermanas(t);
         s.addView(t);
         pantalla.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -318,6 +315,13 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.setMargins(e.dp(14), e.dp(6), e.dp(14), e.dp(14));
         pantalla.addView(seguir, p);
+    }
+
+    private void appsHermanas(LinearLayout donde) {
+        hermana(donde, R.drawable.app_tube, "Pulsar Tube", "Plataforma de videos: ver y crear contenido multimedia", "https://ccaamano950-prog.github.io/pulsar-tube/");
+        hermana(donde, R.drawable.app_wizzap, "Wizzap", "Mensajería", null);
+        hermana(donde, R.drawable.app_ai, "PULSAR AI", "Inteligencia artificial", "https://pulsar-ai-jxt6.onrender.com");
+        hermana(donde, R.drawable.app_tv, "Pulsar TV", "Televisión en vivo", null);
     }
 
     /** Sin enlace todavía, el botón dice "Pronto" y no se puede tocar. */
@@ -379,6 +383,10 @@ public class MainActivity extends Activity {
         }
         else if (pestana == 1) mensajes();
         else if (pestana == 2) bloqueados();
+        else if (pestana == 3) {   // Familia: las apps hermanas, siempre a mano
+            contenido.addView(e.texto("Conoce nuestras apps hermanas", 16, TEXTO, true));
+            appsHermanas(contenido);
+        }
         else ajustes();
         pantalla.addView(centro, new LinearLayout.LayoutParams(-1, 0, 1));
         menu();
@@ -432,7 +440,7 @@ public class MainActivity extends Activity {
         logo.setClipToOutline(true);
         logo.setContentDescription("CeroSpam");
         fila.addView(logo, new LinearLayout.LayoutParams(e.dp(46), e.dp(46)));
-        String[] titulos = {"CeroSpam", "Mensajes", "Bloqueados", "Ajustes"};
+        String[] titulos = {"CeroSpam", "Mensajes", "Bloqueados", "Familia", "Ajustes"};
         TextView t = e.texto(titulos[pestana], 21, Color.WHITE, true);
         t.setPadding(e.dp(12), 0, 0, 0);
         fila.addView(t, e.parte());
@@ -487,8 +495,8 @@ public class MainActivity extends Activity {
         LinearLayout menu = new LinearLayout(this);
         menu.setBackgroundColor(Color.WHITE);
         menu.setElevation(e.dp(8));
-        String[] nombres = {"Llamadas", "Mensajes", "Bloqueados", "Ajustes"};
-        int[] iconos = {R.drawable.ic_telefono, R.drawable.ic_mensaje, R.drawable.ic_bloqueo, R.drawable.ic_ajustes};
+        String[] nombres = {"Llamadas", "Mensajes", "Bloqueados", "Familia", "Ajustes"};
+        int[] iconos = {R.drawable.ic_telefono, R.drawable.ic_mensaje, R.drawable.ic_bloqueo, R.drawable.ic_familia, R.drawable.ic_ajustes};
         for (int i = 0; i < nombres.length; i++) {
             final int n = i;
             boolean si = i == pestana;
