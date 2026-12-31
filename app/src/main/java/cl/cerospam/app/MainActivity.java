@@ -855,7 +855,6 @@ public class MainActivity extends Activity {
 
     // ===== AJUSTES: ayuda, registro, cuenta y opciones =====
     private void ajustes() {
-        ayuda();
         LinearLayout yo = tarjeta();
         yo.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
         formularioRegistro(yo);
@@ -878,116 +877,10 @@ public class MainActivity extends Activity {
         respaldo.addView(boton("Recuperar contactos", () -> startActivityForResult(
                 new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 6)), margen());
         contenido.addView(respaldo, margen());
-        planes();
-    }
-
-    // ===== ¿NECESITAS AYUDA? =====
-    private void ayuda() {
-        LinearLayout t = caja("¿Necesitas ayuda?");
-        t.addView(e.texto("Servicios y precios", 15, TEXTO, true));
-        String[][] precios = {{"Bloqueo y aviso de llamadas", "Por definir"}, {"Sin anuncios", "$1.250 al mes"},
-                {"Recuperar contactos", "$490 al mes"}};
-        for (String[] p : precios) {
-            LinearLayout fila = new LinearLayout(this);
-            fila.setPadding(0, e.dp(6), 0, e.dp(6));
-            fila.addView(e.texto(p[0], 14, TEXTO, false), e.parte());
-            fila.addView(e.texto(p[1], 14, TEXTO, true));
-            t.addView(fila);
-        }
-        t.addView(e.texto("Precios de lanzamiento. Todavía no se hacen cobros.", 12, GRIS, false));
-        t.addView(boton("Desbloquear un número", this::desbloquearNumero), margen());
-        t.addView(boton("Ayuda con un servicio", this::ayudaServicio), margen());
-        t.addView(boton("Recuperar mis contactos", this::recuperarContactos), margen());
-        t.addView(boton("Activar código promocional", this::pedirCodigo), margen());
-        t.addView(boton("Darme de baja", () -> explicar("Darme de baja",
-                "No tienes ningún cobro activo.")), margen());
-        Button eliminar = boton("Eliminar mi cuenta", () -> new AlertDialog.Builder(this)
-                .setTitle("¿Eliminar tu cuenta?")
-                .setMessage("Se borran tu correo, tu respaldo de contactos, tus reportes, tu nombre "
-                        + "y foto registrados y tus bloqueos en este teléfono. Los contactos del teléfono no se tocan. "
-                        + "Si apelaste un número, ese registro se conserva. No se puede deshacer.")
-                .setPositiveButton("Eliminar", (d, w) -> eliminarCuenta())
-                .setNegativeButton("Cancelar", null).show());
-        eliminar.setBackground(e.redondo(ROJO, 14));
-        t.addView(eliminar, margen());
-        contenido.addView(t, margen());
-    }
-
-    private void desbloquearNumero() {
-        LinearLayout f = e.columna();
-        f.setPadding(e.dp(20), e.dp(8), e.dp(20), 0);
-        f.addView(e.texto("✔ Se puede desbloquear: los números que bloqueaste o reportaste tú.\n\n"
-                + "✖ No se recuperan: prefijos bloqueados automáticamente, como +56 600, y números con 3 reportes de spam.",
-                14, TEXTO, false));
-        EditText numero = campo(f, "Número con su prefijo", InputType.TYPE_CLASS_PHONE);
-        numero.setText(Datos.codigoPais(this));
-        new AlertDialog.Builder(this).setTitle("Desbloquear un número").setView(f)
-                .setPositiveButton("Desbloquear", (d, w) -> {
-                    String n = Reglas.normalizar(numero.getText().toString(), Datos.codigoPais(this));
-                    boolean mio = Datos.propios(this).contains(n) || Datos.reportados(this).contains(n);
-                    if (Comunidad.numeros(this).contains(n)
-                            || !mio && Reglas.coincide(n, Datos.codigoPais(this), Arrays.asList(Reglas.DE_FABRICA)))
-                        explicar("No se puede", "Ese número está bloqueado automáticamente como spam.");
-                    else if (mio || Datos.bloqueado(this, n, false)) {
-                        Datos.desbloquear(this, n);
-                        aviso("Número desbloqueado");
-                        dibujar();
-                    } else aviso("Ese número no lo tienes bloqueado");
-                })
-                .setNegativeButton("Cancelar", null).show();
-    }
-
-    private void recuperarContactos() {
-        String[] formas = {"Bajar mi respaldo de la nube", "Enviar mi lista de contactos a mi correo"};
-        new AlertDialog.Builder(this).setTitle("Recuperar mis contactos")
-                .setItems(formas, (d, i) -> {
-                    if (i == 1) enviarContactos();
-                    else if (Nube.correo(this) == null) aviso("Primero entra con tu cuenta, en Ajustes");
-                    else startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                            .addCategory(Intent.CATEGORY_OPENABLE).setType("text/x-vcard")
-                            .putExtra(Intent.EXTRA_TITLE, "contactos-recuperados.vcf"), 7);
-                })
-                .setNegativeButton("Cancelar", null).show();
     }
 
     private void explicar(String titulo, String texto) {
         new AlertDialog.Builder(this).setTitle(titulo).setMessage(texto).setPositiveButton("Cerrar", null).show();
-    }
-
-    private void ayudaServicio() {
-        String[] temas = {"Bloquear un número", "No suena la voz", "Crear mi cuenta", "Recuperar contactos"};
-        String[] pasos = {
-            "1. En Llamadas toca el número.\n2. Toca Bloquear o Reportar.\n3. También puedes hacerlo cuando te están llamando.",
-            "1. Pon el teléfono con sonido.\n2. Sube el volumen multimedia.\n3. En Llamadas, activa los botones que aparezcan arriba.",
-            "1. En Ajustes escribe tu número, correo y contraseña.\n2. Toca Crear cuenta.\n3. Abre el enlace del correo (revisa spam).\n4. Toca Entrar.",
-            "1. Entra con tu correo en Ajustes.\n2. Toca Recuperar de la nube.\n3. Elige dónde guardar el archivo.\n4. Confirma la importación en Contactos."};
-        new AlertDialog.Builder(this).setTitle("¿Con qué necesitas ayuda?")
-                .setItems(temas, (d, i) -> explicar(temas[i], pasos[i]))
-                .setNegativeButton("Cancelar", null).show();
-    }
-
-    /** Abre el correo con la lista (nombre y número) lista para enviarla a tu propio correo. */
-    private void enviarContactos() {
-        if (!tiene(Manifest.permission.READ_CONTACTS)) {
-            requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 3);
-            return;
-        }
-        StringBuilder lista = new StringBuilder();
-        boolean cortada = false;
-        try (Cursor c = getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, new String[]{
-                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER},
-                null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE LOCALIZED")) {
-            while (c != null && c.moveToNext()) {
-                if (lista.length() > 30000) { cortada = true; break; }   // un correo más largo no se puede abrir
-                lista.append(c.getString(0)).append(": ").append(c.getString(1)).append('\n');
-            }
-        }
-        if (lista.length() == 0) { aviso("No hay contactos"); return; }
-        if (cortada) {
-            lista.append("\n(Lista incompleta: usa Guardar respaldo para tenerlos todos.)");
-            aviso("Son muchos contactos: va solo una parte. Usa Guardar respaldo para todos");
-        }
-        correo(Nube.correo(this), "Mis contactos - CeroSpam", lista.toString());
     }
 
     private void eliminarCuenta() {
@@ -1010,18 +903,6 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    // ===== PLANES Y PRECIOS (todavía no se cobra) =====
-    private void planes() {
-        titulo("Planes y precios");
-        plan("Bloqueo y aviso de llamadas", "Por definir", "Bloquear, reportar y saber quién llama.");
-        plan("Premium sin anuncios", "$12.000 al año", "O $1.250 al mes. Solo para tu cuenta.");
-        plan("Recuperar contactos", "$490 al mes", "O $3.000 al año. US$0,50 al mes.");
-        plan("Formas de pago", "Tarjeta", "Crédito o débito. Próximamente.");
-        contenido.addView(boton("Activar código promocional", this::pedirCodigo), margen());
-        contenido.addView(e.texto("Precios de lanzamiento por 6 meses (pueden extenderse a 12). Puedes pagar de 12 a 24 meses "
-                + "por adelantado. Pesos chilenos. Por ahora no se cobra nada.", 13, GRIS, false));
-    }
-
     // ===== CÓDIGOS DE REGALO =====
     private void pedirCodigo() {
         if (Nube.correo(this) == null) { aviso("Primero crea tu cuenta, en Ajustes"); return; }
@@ -1037,23 +918,14 @@ public class MainActivity extends Activity {
                 .setNegativeButton("Cancelar", null).show();
     }
 
-    private void plan(String nombre, String precio, String detalle) {
-        LinearLayout t = tarjeta();
-        t.setPadding(e.dp(16), e.dp(12), e.dp(16), e.dp(12));
-        t.addView(e.texto(nombre, 15, TEXTO, false));
-        t.addView(e.texto(precio, 22, VERDE, true));
-        t.addView(e.texto(detalle, 13, GRIS, false));
-        contenido.addView(t, margen());
-    }
-
     // ===== MI CUENTA: respaldo en la nube =====
     private void cuenta() {
         LinearLayout t = tarjeta();
         t.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
-        t.addView(e.texto(Nube.correo(this) == null ? "Cuenta para compras" : "Mi cuenta CeroSpam", 17, TEXTO, true));
+        t.addView(e.texto("Mi cuenta CeroSpam", 17, TEXTO, true));
         String conectado = Nube.correo(this);
         if (conectado == null) {
-            t.addView(e.texto("Solo la necesitas para recuperar contactos y reportar para todos.", 13, GRIS, false));
+            t.addView(e.texto("Para reportar para todos, ver los totales y respaldar tus contactos.", 13, GRIS, false));
             EditText numero = campo(t, "Tu número, ej: +56 9 1234 5678", InputType.TYPE_CLASS_PHONE);
             numero.setText(Datos.prefs(this).getString("numero", ""));
             EditText correo = campo(t, "Correo", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
@@ -1091,6 +963,16 @@ public class MainActivity extends Activity {
                 Nube.salir(this);
                 dibujar();
             }), margen());
+            t.addView(boton("Activar código promocional", this::pedirCodigo), margen());
+            Button eliminar = boton("Eliminar mi cuenta", () -> new AlertDialog.Builder(this)
+                    .setTitle("¿Eliminar tu cuenta?")
+                    .setMessage("Se borran tu correo, tu respaldo de contactos, tus reportes, tu nombre y foto "
+                            + "registrados y tus bloqueos en este teléfono. Los contactos del teléfono no se tocan. "
+                            + "Si apelaste un número, ese registro se conserva. No se puede deshacer.")
+                    .setPositiveButton("Eliminar", (d, w) -> eliminarCuenta())
+                    .setNegativeButton("Cancelar", null).show());
+            eliminar.setBackground(e.redondo(ROJO, 14));
+            t.addView(eliminar, margen());
         }
         contenido.addView(t, margen());
     }
@@ -1232,12 +1114,6 @@ public class MainActivity extends Activity {
             d.dismiss();
             enLaNube(() -> Comunidad.apelar(this, t), "Registrado. Tu número tiene una segunda oportunidad");
         });
-    }
-
-    // Abre la app de correo con el mensaje listo; la persona toca Enviar
-    private void correo(String para, String asunto, String texto) {
-        abrir(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(para == null ? "" : para, "@")
-                + "?subject=" + Uri.encode(asunto) + "&body=" + Uri.encode(texto))));
     }
 
     private LinearLayout caja(String titulo) {
