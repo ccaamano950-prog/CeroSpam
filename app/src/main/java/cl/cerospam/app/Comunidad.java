@@ -149,6 +149,7 @@ final class Comunidad {
             if (!Datos.prefs(c).getBoolean("fb_restaurado", false)) {
                 JSONObject doc = Nube.leerDocumento(url, yo.token);
                 if (doc != null) restaurarBloqueos(c, new JSONObject(doc.getJSONObject("lista").getString("stringValue")));
+                restaurarReportes(c, yo);
                 Datos.prefs(c).edit().putBoolean("fb_restaurado", true).apply();
             }
             JSONObject motivos = new JSONObject();
@@ -161,6 +162,24 @@ final class Comunidad {
             Datos.prefs(c).edit().putBoolean("bloqueos_sucios", true).apply();
             throw x;
         }
+    }
+
+    /** Recupera los números que mi cuenta ya reportó en la base de datos, aunque fuera con una versión anterior. */
+    private static void restaurarReportes(Context c, Nube.Sesion yo) throws IOException, JSONException {
+        JSONArray r = Nube.consultar(yo.token, new JSONObject().put("structuredQuery", new JSONObject()
+                .put("from", new JSONArray().put(new JSONObject().put("collectionId", "reportes")))
+                .put("where", new JSONObject().put("fieldFilter", new JSONObject()
+                        .put("field", new JSONObject().put("fieldPath", "quienes")).put("op", "ARRAY_CONTAINS")
+                        .put("value", new JSONObject().put("stringValue", yo.uid))))));
+        Set<String> ya = Datos.reportados(c);
+        JSONObject mios = new JSONObject();
+        for (int i = 0; i < r.length(); i++) {
+            JSONObject d = r.getJSONObject(i).optJSONObject("document");
+            if (d == null) continue;
+            String numero = d.getString("name").substring(d.getString("name").lastIndexOf('/') + 1);
+            if (!ya.contains(numero)) mios.put(numero, "Spam");
+        }
+        restaurarBloqueos(c, new JSONObject().put("reportados", mios));
     }
 
     /** Suma lo guardado a lo que ya hay. Lo que desbloqueaste en este teléfono sigue desbloqueado. */
