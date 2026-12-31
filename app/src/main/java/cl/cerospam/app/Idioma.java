@@ -20,12 +20,31 @@ final class Idioma {
     private static final Map<String, String> TABLA = new HashMap<>();
     private static int actual;   // 0 = español
 
-    /** El idioma elegido en Ajustes; en automático, el del teléfono (inglés si no está en la lista). */
+    // Países de cada idioma (código de país del número registrado, la red o el chip)
+    private static final String[][] PAISES = {
+            {"es", "CL AR MX CO PE VE EC BO PY UY CR PA GT HN SV NI CU DO PR ES GQ"},
+            {"en", "US GB AU NZ IE ZA NG KE GH JM TT"},
+            {"pt", "BR PT AO MZ CV GW ST"},
+            {"fr", "FR SN CI ML BF NE CD CG GA HT MG MC"},
+            {"de", "DE AT LI"},
+            {"it", "IT SM"},
+            {"zh", "CN TW HK MO"},
+            {"hi", "IN"},
+            {"ar", "SA EG AE IQ JO KW LB LY MA DZ TN SD SY YE OM QA BH PS"},
+            {"ru", "RU BY KZ KG"}};
+
+    private static String delPais(String iso) {
+        for (String[] p : PAISES) if ((" " + p[1] + " ").contains(" " + iso + " ")) return p[0];
+        return Locale.getDefault().getLanguage();   // país fuera de la lista: idioma del teléfono
+    }
+
+    /** El idioma elegido en Ajustes; en automático, el de tu país (inglés si no hay traducción). */
     static synchronized void cargar(Context c) {
         String codigo = Datos.prefs(c).getString("idioma", "");
-        if (codigo.isEmpty()) codigo = Locale.getDefault().getLanguage();
+        if (codigo.isEmpty()) codigo = delPais(Datos.pais(c));
         int nuevo = 1;
         for (int i = 0; i < CODIGOS.length; i++) if (CODIGOS[i].equals(codigo)) nuevo = i;
+        if (nuevo == actual && (nuevo == 0 || !TABLA.isEmpty())) return;   // ya está cargado
         actual = nuevo;
         TABLA.clear();
         if (actual == 0) return;

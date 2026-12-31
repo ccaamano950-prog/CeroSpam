@@ -338,6 +338,7 @@ public class MainActivity extends Activity {
     // ===== PANTALLA PRINCIPAL =====
     private void dibujar() {
         pantalla.removeAllViews();
+        Idioma.cargar(this);   // el país puede cambiar al registrar el número
         pantalla.setLayoutDirection(Idioma.derechaAIzquierda() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         if (!Perfil.registrado(this) && !Datos.prefs(this).getBoolean("sin_registro", false)) {
             if (Datos.prefs(this).getBoolean("bienvenida_vista", false)) registro();
@@ -864,7 +865,7 @@ public class MainActivity extends Activity {
     private void ajustes() {
         String elegido = Datos.prefs(this).getString("idioma", "");
         int actual = Arrays.asList(Idioma.CODIGOS).indexOf(elegido);
-        activar("🌐  " + Idioma.t("Idioma") + ": " + (actual < 0 ? Idioma.t("Automático (según el teléfono)")
+        activar("🌐  " + Idioma.t("Idioma") + ": " + (actual < 0 ? Idioma.t("Automático (según tu país)")
                 : Idioma.NOMBRES[actual]), this::elegirIdioma);
         LinearLayout yo = tarjeta();
         yo.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
@@ -892,7 +893,7 @@ public class MainActivity extends Activity {
 
     private void elegirIdioma() {
         String[] opciones = new String[Idioma.NOMBRES.length + 1];
-        opciones[0] = Idioma.t("Automático (según el teléfono)");
+        opciones[0] = Idioma.t("Automático (según tu país)");
         System.arraycopy(Idioma.NOMBRES, 0, opciones, 1, Idioma.NOMBRES.length);
         int marcado = Arrays.asList(Idioma.CODIGOS).indexOf(Datos.prefs(this).getString("idioma", "")) + 1;
         new AlertDialog.Builder(this).setTitle(Idioma.t("Idioma"))
