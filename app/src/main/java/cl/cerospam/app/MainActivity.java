@@ -384,7 +384,6 @@ public class MainActivity extends Activity {
 
     /** Anuncio rotulado, separado de los botones. Nunca en el aviso de llamada entrante. */
     private void anuncio(LinearLayout donde, int hueco, AdSize medida) {
-        if (Regalo.premium(this)) return;
         if (publicidad[hueco] == null) {
             MobileAds.initialize(this);
             publicidad[hueco] = new AdView(this);
@@ -930,21 +929,6 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    // ===== CÓDIGOS DE REGALO =====
-    private void pedirCodigo() {
-        if (Nube.correo(this) == null) { aviso("Primero crea tu cuenta, en Ajustes"); return; }
-        LinearLayout f = e.columna();
-        f.setPadding(e.dp(20), e.dp(8), e.dp(20), 0);
-        EditText codigo = campo(f, "Escribe tu código", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
-        new AlertDialog.Builder(this).setTitle(Idioma.t("Activar código promocional")).setView(f)
-                .setPositiveButton(Idioma.t("Activar"), (d, w) -> {
-                    String c = codigo.getText().toString().trim().toUpperCase().replaceAll("[^A-Z0-9-]", "");
-                    if (c.length() < 6) { aviso("Ese código no es válido"); return; }
-                    enLaNube(() -> Regalo.activar(this, c), "¡Código activado! Premium desbloqueado");
-                })
-                .setNegativeButton(Idioma.t("Cancelar"), null).show();
-    }
-
     // ===== MI CUENTA: respaldo en la nube =====
     private void cuenta() {
         LinearLayout t = tarjeta();
@@ -990,7 +974,6 @@ public class MainActivity extends Activity {
                 Nube.salir(this);
                 dibujar();
             }), margen());
-            t.addView(boton("Activar código promocional", this::pedirCodigo), margen());
             Button eliminar = boton("Eliminar mi cuenta", () -> new AlertDialog.Builder(this)
                     .setTitle(Idioma.t("¿Eliminar tu cuenta?"))
                     .setMessage(Idioma.t("Se borran tu correo, tu respaldo de contactos, tu nombre y foto "
