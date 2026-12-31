@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
     private int pestana, filtro;
     private String busqueda = "", detalle, detalleNombre, borrador = "";
     private String borradorNombre, borradorNumero;
+    private boolean emergencia;   // está abierta la lista de emergencia
     private FrameLayout circuloFoto;
 
     @Override
@@ -100,7 +101,7 @@ public class MainActivity extends Activity {
             String antes = cifrasActuales();
             try { Comunidad.sincronizar(this); } catch (Exception x) { return; }   // se reintenta después
             if (!antes.equals(cifrasActuales()))
-                runOnUiThread(() -> { if (!isFinishing() && pestana == 0 && detalle == null) dibujar(); });
+                runOnUiThread(() -> { if (!isFinishing() && pestana == 0 && detalle == null && !emergencia) dibujar(); });
         }).start();
     }
 
@@ -110,7 +111,8 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (detalle != null) { detalle = null; dibujar(); }
+        if (emergencia) { emergencia = false; dibujar(); }
+        else if (detalle != null) { detalle = null; dibujar(); }
         else if (pestana != 0) { pestana = 0; dibujar(); }
         else super.onBackPressed();
     }
@@ -345,6 +347,7 @@ public class MainActivity extends Activity {
             else bienvenida();
             return;
         }
+        if (emergencia) { emergencias(); return; }
         if (detalle != null) { ficha(); return; }
         encabezado();
         FrameLayout centro = new FrameLayout(this);
@@ -426,9 +429,24 @@ public class MainActivity extends Activity {
         logo.setContentDescription("CeroSpam");
         fila.addView(logo, new LinearLayout.LayoutParams(e.dp(46), e.dp(46)));
         String[] titulos = {"CeroSpam", "Mensajes", "Bloqueados", "Familia", "Ajustes"};
-        TextView t = e.texto(titulos[pestana], 21, Color.WHITE, true);
-        t.setPadding(e.dp(12), 0, 0, 0);
+        TextView t = e.texto(titulos[pestana], pestana == 0 ? 18 : 21, Color.WHITE, true);
+        t.setPadding(e.dp(10), 0, 0, 0);
+        t.setSingleLine();
         fila.addView(t, e.parte());
+        // Entre el nombre y la bandera: emergencias (por ahora solo hay lista para Chile)
+        if (pestana == 0 && Datos.pais(this).equals("CL")) {
+            TextView sos = e.texto("", 12, Color.WHITE, true);
+            sos.setText("🚨 " + Idioma.t("EMERGENCIA"));
+            sos.setSingleLine();
+            android.graphics.drawable.GradientDrawable rojo = e.redondo(ROJO, 18);
+            rojo.setStroke(e.dp(2), Color.WHITE);
+            sos.setBackground(rojo);
+            sos.setPadding(e.dp(10), e.dp(9), e.dp(10), e.dp(9));
+            sos.setOnClickListener(v -> { emergencia = true; dibujar(); });
+            LinearLayout.LayoutParams m = new LinearLayout.LayoutParams(-2, -2);
+            m.setMargins(0, 0, e.dp(8), 0);
+            fila.addView(sos, m);
+        }
         // La bandera es la de tu número registrado: queda fija
         fila.addView(e.texto(Paises.bandera(Datos.pais(this)) + " " + Datos.codigoPais(this), 15, Color.WHITE, false));
         barra.addView(fila);
@@ -631,6 +649,59 @@ public class MainActivity extends Activity {
         lista.addView(e.texto("Contactos", 16, TEXTO, true));
         lista.addView(tarjeta.getChildCount() == 0 ? vacio("No hay contactos con ese nombre o número.") : tarjeta, margen());
         lista.addView(e.texto("Llamadas", 16, TEXTO, true));
+    }
+
+    // ===== EMERGENCIA: tocar un número abre el marcador; la llamada la confirma la persona =====
+    private void emergencias() {
+        ScrollView s = new ScrollView(this);
+        LinearLayout col = e.columna();
+        s.addView(col);
+        LinearLayout arriba = new LinearLayout(this);
+        arriba.setGravity(Gravity.CENTER_VERTICAL);
+        arriba.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(18));
+        arriba.setBackground(cabecera(ROJO, ROJO));
+        ImageView atras = e.icono(R.drawable.ic_atras, Color.WHITE);
+        atras.setPadding(0, e.dp(6), e.dp(16), e.dp(6));
+        atras.setOnClickListener(v -> onBackPressed());
+        arriba.addView(atras, new LinearLayout.LayoutParams(e.dp(42), e.dp(40)));
+        TextView t = e.texto("", 21, Color.WHITE, true);
+        t.setText("🚨 " + Idioma.t("Emergencia") + " · Chile");
+        arriba.addView(t);
+        col.addView(arriba);
+        seccion(col, "Emergencias", Emergencia.URGENCIAS);
+        seccion(col, "Ayuda", Emergencia.AYUDA);
+        TextView pie = e.texto("Toca un número para llamar", 13, GRIS, false);
+        pie.setGravity(Gravity.CENTER);
+        pie.setPadding(0, e.dp(14), 0, e.dp(24));
+        col.addView(pie);
+        pantalla.addView(s, new LinearLayout.LayoutParams(-1, -1));
+    }
+
+    private void seccion(LinearLayout donde, String titulo, String[][] filas) {
+        TextView t = e.texto(titulo, 13, GRIS, true);
+        t.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(8));
+        donde.addView(t);
+        for (String[] x : filas) {
+            LinearLayout f = new LinearLayout(this);
+            f.setGravity(Gravity.CENTER_VERTICAL);
+            f.setPadding(e.dp(14), e.dp(10), e.dp(14), e.dp(10));
+            f.setBackgroundColor(Color.WHITE);
+            TextView icono = e.texto(x[0], 22, TEXTO, false);
+            icono.setGravity(Gravity.CENTER);
+            f.addView(icono, new LinearLayout.LayoutParams(e.dp(44), e.dp(44)));
+            LinearLayout textos = e.columna();
+            textos.setPadding(e.dp(12), 0, e.dp(8), 0);
+            textos.addView(e.texto(x[1], 16, TEXTO, true));
+            textos.addView(e.texto(x[2], 12, GRIS, false));
+            f.addView(textos, e.parte());
+            TextView numero = e.texto(x[3], x[3].length() > 6 ? 15 : 21, ROJO, true);
+            numero.setTextDirection(View.TEXT_DIRECTION_LTR);
+            f.addView(numero);
+            f.setOnClickListener(v -> llamar(x[3].replace(" ", "")));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+            p.setMargins(0, 0, 0, e.dp(1));
+            donde.addView(f, p);
+        }
     }
 
     // ===== FICHA DE UN NÚMERO =====

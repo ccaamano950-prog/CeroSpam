@@ -190,3 +190,32 @@ Quedaste registrado, pero la foto no se subió. Falta publicar las reglas nuevas
 Quedaste registrado, pero no se pudo cambiar la foto de un registro anterior.	You're registered, but the photo from an earlier registration couldn't be changed.	Você foi registrado, mas não foi possível trocar a foto de um registro anterior.	Inscrit, mais la photo d'une inscription précédente n'a pas pu être changée.	Registriert, aber das Foto einer früheren Registrierung bleibt.	Registrato, ma non è stato possibile cambiare la foto precedente.	注册成功，但无法更换旧注册的照片。	रजिस्टर हो गए, पर पुरानी फ़ोटो नहीं बदली जा सकी।	تم تسجيلك لكن تعذر تغيير صورة التسجيل السابق.	Вы зарегистрированы, но старое фото изменить не удалось.
 Datos no válidos	Invalid data	Dados inválidos	Données non valides	Ungültige Daten	Dati non validi	数据无效	अमान्य डेटा	بيانات غير صالحة	Неверные данные
 No se pudo registrar	Couldn't register	Não foi possível registrar	Enregistrement impossible	Registrierung fehlgeschlagen	Impossibile registrare	无法注册	रजिस्टर नहीं हो सका	تعذر التسجيل	Не удалось зарегистрировать
+EMERGENCIA	EMERGENCY	EMERGÊNCIA	URGENCE	NOTRUF	EMERGENZA	紧急	आपातकाल	طوارئ	SOS
+Emergencia	Emergency	Emergência	Urgence	Notruf	Emergenza	紧急求助	आपातकाल	الطوارئ	Экстренная помощь
+Emergencias	Emergencies	Emergências	Urgences	Notfälle	Emergenze	紧急电话	आपातकालीन	حالات الطوارئ	Экстренные службы
+Ayuda	Help	Ajuda	Aide	Hilfe	Aiuto	帮助	सहायता	مساعدة	Помощь
+Toca un número para llamar	Tap a number to call	Toque em um número para ligar	Touchez un numéro pour appeler	Nummer antippen zum Anrufen	Tocca un numero per chiamare	点按号码拨打	कॉल करने के लिए नंबर दबाएँ	اضغط على رقم للاتصال	Нажмите на номер, чтобы позвонить
+Ambulancia	Ambulance	Ambulância	Ambulance	Rettungswagen	Ambulanza	救护车	एम्बुलेंस	الإسعاف	Скорая помощь
+Policía	Police	Polícia	Police	Polizei	Polizia	警察	पुलिस	الشرطة	Полиция
+Bomberos	Firefighters	Bombeiros	Pompiers	Feuerwehr	Vigili del fuoco	消防	दमकल	الإطفاء	Пожарные
+Incendios y rescate	Fire and rescue	Incêndios e resgate	Incendies et secours	Brand und Rettung	Incendi e soccorso	火灾与救援	आग और बचाव	الحرائق والإنقاذ	Пожары и спасение
+Investigaciones	Investigations police	Polícia investigativa	Police judiciaire	Kriminalpolizei	Polizia investigativa	刑事调查	जाँच पुलिस	المباحث	Уголовная полиция
+Incendios forestales	Forest fires	Incêndios florestais	Feux de forêt	Waldbrände	Incendi boschivi	森林火灾	जंगल की आग	حرائق الغابات	Лесные пожары
+Armada	Navy	Marinha	Marine	Marine	Marina	海军	नौसेना	البحرية	Военный флот
+Rescate en el mar	Sea rescue	Resgate no mar	Secours en mer	Seenotrettung	Soccorso in mare	海上救援	समुद्री बचाव	الإنقاذ البحري	Спасение на море
+Rescate en montaña	Mountain rescue	Resgate em montanha	Secours en montagne	Bergrettung	Soccorso alpino	山地救援	पर्वतीय बचाव	الإنقاذ الجبلي	Спасение в горах
+Maltrato infantil	Child abuse	Maus-tratos infantis	Enfance maltraitée	Kindesmisshandlung	Maltrattamento minori	虐待儿童	बाल शोषण	إساءة معاملة الأطفال	Жестокое обращение с детьми
+Violencia en la familia	Family violence	Violência familiar	Violences familiales	Häusliche Gewalt	Violenza in famiglia	家庭暴力	पारिवारिक हिंसा	العنف الأسري	Насилие в семье
+Rescate aéreo	Air rescue	Resgate aéreo	Secours aérien	Luftrettung	Soccorso aereo	空中救援	हवाई बचाव	الإنقاذ الجوي	Воздушное спасение
+Fuerza Aérea	Air Force	Força Aérea	Armée de l'air	Luftwaffe	Aeronautica	空军	वायु सेना	القوات الجوية	ВВС
+Intoxicaciones	Poisoning	Intoxicações	Intoxications	Vergiftungen	Avvelenamenti	中毒	विषाक्तता	التسمم	Отравления
+Fono Drogas	Drug helpline	Linha de drogas	Drogues info	Drogentelefon	Linea droga	毒品热线	नशा हेल्पलाइन	خط المخدرات	Наркотелефон
+Drogas y alcohol	Drugs and alcohol	Drogas e álcool	Drogues et alcool	Drogen und Alkohol	Droga e alcol	毒品与酒精	नशा और शराब	المخدرات والكحول	Наркотики и алкоголь
+Violencia contra la mujer	Violence against women	Violência contra a mulher	Violences faites aux femmes	Gewalt gegen Frauen	Violenza sulle donne	针对妇女的暴力	महिलाओं के विरुद्ध हिंसा	العنف ضد المرأة	Насилие над женщинами
+Orientación y apoyo	Guidance and support	Orientação e apoio	Conseil et soutien	Beratung und Hilfe	Consulenza e sostegno	咨询与支持	मार्गदर्शन और सहायता	إرشاد ودعم	Консультации и поддержка
+Prevención del suicidio	Suicide prevention	Prevenção do suicídio	Prévention du suicide	Suizidprävention	Prevenzione del suicidio	自杀预防	आत्महत्या रोकथाम	الوقاية من الانتحار	Профилактика суицида
+Ayuda en crisis	Crisis help	Ajuda em crise	Aide en cas de crise	Krisenhilfe	Aiuto nelle crisi	危机援助	संकट सहायता	مساعدة في الأزمات	Помощь в кризис
+Orientación en salud	Health advice	Orientação em saúde	Conseil santé	Gesundheitsberatung	Informazioni sanitarie	健康咨询	स्वास्थ्य सलाह	إرشاد صحي	Консультации по здоровью
+Denuncia anónima	Anonymous report	Denúncia anônima	Signalement anonyme	Anonyme Anzeige	Segnalazione anonima	匿名举报	गुमनाम शिकायत	بلاغ مجهول	Анонимное сообщение
+Personas mayores	Older people	Pessoas idosas	Personnes âgées	Ältere Menschen	Anziani	老年人	बुज़ुर्ग	كبار السن	Пожилые люди
+Animales silvestres heridos	Injured wildlife	Animais silvestres feridos	Animaux sauvages blessés	Verletzte Wildtiere	Animali selvatici feriti	受伤野生动物	घायल वन्यजीव	حيوانات برية مصابة	Раненые дикие животные
