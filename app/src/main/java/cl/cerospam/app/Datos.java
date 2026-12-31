@@ -47,19 +47,10 @@ final class Datos {
     }
 
     static boolean bloqueado(Context c, String numero, boolean esContacto) {
-        if (deFamilia(c, numero)) return true;   // lo bloqueó el administrador del grupo
         if (!permitido(c, numero) && conjunto(c, "automaticos").contains(norma(c, numero))) return true;
         if (!esContacto && !permitido(c, numero) && Comunidad.numeros(c).contains(norma(c, numero))) return true;
         return Reglas.bloqueado(numero, codigoPais(c), esContacto, prefs(c).getBoolean("extranjeros", false),
                 conjunto(c, "permitidos"), reportados(c), prefijos(c));
-    }
-
-    static boolean deFamilia(Context c, String numero) {
-        return conjunto(c, "familia_bloqueados").contains(norma(c, numero));
-    }
-
-    static Set<String> familiaBloqueados(Context c) {
-        return conjunto(c, "familia_bloqueados");
     }
 
     /** Lo que bloqueaste tú (sin los prefijos que vienen de fábrica). */
@@ -72,8 +63,7 @@ final class Datos {
     /** Spam bloqueado solo por reglas automáticas: se bloquea pero no se muestra. */
     static boolean oculto(Context c, String numero, boolean esContacto) {
         String n = norma(c, numero);
-        if (!bloqueado(c, numero, esContacto) || propios(c).contains(n) || reportados(c).contains(n)
-                || deFamilia(c, numero)) return false;
+        if (!bloqueado(c, numero, esContacto) || propios(c).contains(n) || reportados(c).contains(n)) return false;
         return conjunto(c, "automaticos").contains(n) || Comunidad.numeros(c).contains(n)
                 || Reglas.coincide(n, codigoPais(c), Arrays.asList(Reglas.DE_FABRICA));
     }
