@@ -23,6 +23,7 @@ import android.os.Bundle;
 import android.provider.CallLog;
 import android.provider.ContactsContract;
 import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -139,6 +140,78 @@ public class MainActivity extends Activity {
             mas.setBackground(e.redondo(0xFFDDE4EA, 52));
             circuloFoto.addView(mas, new FrameLayout.LayoutParams(-1, -1));
         }
+    }
+
+    // ===== BIENVENIDA HABLADA: solo la primera vez, antes del registro =====
+    private TextToSpeech saludo;
+    private boolean saludado;
+
+    private void bienvenida() {
+        LinearLayout t = e.columna();
+        t.setGravity(Gravity.CENTER_HORIZONTAL);
+        t.setPadding(e.dp(24), e.dp(24), e.dp(24), e.dp(28));
+        t.setBackground(e.degradado(VERDE, NOCHE, 0));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.logo);
+        logo.setBackground(e.redondo(Color.WHITE, 75));
+        logo.setPadding(e.dp(6), e.dp(6), e.dp(6), e.dp(6));
+        logo.setClipToOutline(true);
+        t.addView(logo, e.caja(150, 150, 50));
+        centrado(t, "Bienvenido a", 22, false, 26);
+        centrado(t, "CeroSpam", 44, true, 0);
+        centrado(t, "Por favor, regístrate y disfruta de la libertad que te mereces.", 19, false, 18);
+        TextView otra = e.texto("🔊  Escuchar otra vez", 15, Color.WHITE, false);
+        otra.setBackground(e.redondo(0x26FFFFFF, 24));
+        otra.setPadding(e.dp(20), e.dp(10), e.dp(20), e.dp(10));
+        otra.setOnClickListener(v -> saludar());
+        LinearLayout.LayoutParams po = new LinearLayout.LayoutParams(-2, -2);
+        po.setMargins(0, e.dp(28), 0, e.dp(28));
+        t.addView(otra, po);
+        t.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));   // empuja el botón abajo
+        Button seguir = boton("Registrarme", () -> {
+            Datos.prefs(this).edit().putBoolean("bienvenida_vista", true).apply();
+            callar();
+            dibujar();
+        });
+        seguir.setBackground(e.redondo(Color.WHITE, 16));
+        seguir.setTextColor(VERDE);
+        seguir.setTextSize(18);
+        t.addView(seguir, new LinearLayout.LayoutParams(-1, e.dp(56)));
+        ScrollView s = new ScrollView(this);
+        s.setFillViewport(true);
+        s.addView(t);
+        pantalla.addView(s, new LinearLayout.LayoutParams(-1, -1));
+        if (!saludado) {
+            saludado = true;
+            saludar();
+        }
+    }
+
+    private void centrado(LinearLayout donde, String texto, int tam, boolean negrita, int arriba) {
+        TextView v = e.texto(texto, tam, Color.WHITE, negrita);
+        v.setGravity(Gravity.CENTER);
+        v.setPadding(0, e.dp(arriba), 0, 0);
+        donde.addView(v, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void saludar() {
+        callar();
+        saludo = new TextToSpeech(this, estado -> {
+            if (estado != TextToSpeech.SUCCESS || saludo == null) return;
+            saludo.setLanguage(new Locale("es", "CL"));
+            saludo.speak("Bienvenido a Cero Spam. Por favor, regístrate y disfruta de la libertad que te mereces.",
+                    TextToSpeech.QUEUE_FLUSH, null, "bienvenida");
+        });
+    }
+
+    private void callar() {
+        if (saludo != null) { saludo.shutdown(); saludo = null; }
+    }
+
+    @Override
+    protected void onStop() {
+        callar();
+        super.onStop();
     }
 
     // ===== PRIMER PASO: MI NOMBRE Y NÚMERO =====
@@ -294,7 +367,11 @@ public class MainActivity extends Activity {
     // ===== PANTALLA PRINCIPAL =====
     private void dibujar() {
         pantalla.removeAllViews();
-        if (!Perfil.registrado(this) && !Datos.prefs(this).getBoolean("sin_registro", false)) { registro(); return; }
+        if (!Perfil.registrado(this) && !Datos.prefs(this).getBoolean("sin_registro", false)) {
+            if (Datos.prefs(this).getBoolean("bienvenida_vista", false)) registro();
+            else bienvenida();
+            return;
+        }
         if (Datos.prefs(this).getBoolean("hermanas", false)) { hermanas(); return; }
         if (detalle != null) { ficha(); return; }
         encabezado();
