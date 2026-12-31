@@ -144,7 +144,6 @@ public class MainActivity extends Activity {
 
     // ===== BIENVENIDA HABLADA: solo la primera vez, antes del registro =====
     private TextToSpeech saludo;
-    private boolean saludado;
 
     private void bienvenida() {
         LinearLayout t = e.columna();
@@ -160,15 +159,8 @@ public class MainActivity extends Activity {
         centrado(t, "Bienvenido a", 22, false, 26);
         centrado(t, "CeroSpam", 44, true, 0);
         centrado(t, "Por favor, regístrate y disfruta de la libertad que te mereces.", 19, false, 18);
-        TextView otra = e.texto("🔊  Escuchar otra vez", 15, Color.WHITE, false);
-        otra.setBackground(e.redondo(0x26FFFFFF, 24));
-        otra.setPadding(e.dp(20), e.dp(10), e.dp(20), e.dp(10));
-        otra.setOnClickListener(v -> saludar());
-        LinearLayout.LayoutParams po = new LinearLayout.LayoutParams(-2, -2);
-        po.setMargins(0, e.dp(28), 0, e.dp(28));
-        t.addView(otra, po);
         t.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));   // empuja el botón abajo
-        Button seguir = boton("Registrarme", () -> {
+        Button seguir = boton("Regístrate", () -> {
             Datos.prefs(this).edit().putBoolean("bienvenida_vista", true).apply();
             callar();
             dibujar();
@@ -181,8 +173,8 @@ public class MainActivity extends Activity {
         s.setFillViewport(true);
         s.addView(t);
         pantalla.addView(s, new LinearLayout.LayoutParams(-1, -1));
-        if (!saludado) {
-            saludado = true;
+        if (!Datos.prefs(this).getBoolean("saludado", false)) {   // la voz suena una sola vez
+            Datos.prefs(this).edit().putBoolean("saludado", true).apply();
             saludar();
         }
     }
