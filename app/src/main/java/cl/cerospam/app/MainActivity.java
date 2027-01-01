@@ -55,7 +55,6 @@ public class MainActivity extends Activity {
     private int pestana, filtro;
     private String busqueda = "", detalle, detalleNombre, borrador = "";
     private String borradorNombre, borradorNumero;
-    private boolean emergencia;   // está abierta la lista de emergencia
     private FrameLayout circuloFoto;
 
     @Override
@@ -101,7 +100,7 @@ public class MainActivity extends Activity {
             String antes = cifrasActuales();
             try { Comunidad.sincronizar(this); } catch (Exception x) { return; }   // se reintenta después
             if (!antes.equals(cifrasActuales()))
-                runOnUiThread(() -> { if (!isFinishing() && pestana == 0 && detalle == null && !emergencia) dibujar(); });
+                runOnUiThread(() -> { if (!isFinishing() && pestana == 0 && detalle == null) dibujar(); });
         }).start();
     }
 
@@ -111,8 +110,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (emergencia) { emergencia = false; dibujar(); }
-        else if (detalle != null) { detalle = null; dibujar(); }
+        if (detalle != null) { detalle = null; dibujar(); }
         else if (pestana != 0) { pestana = 0; dibujar(); }
         else super.onBackPressed();
     }
@@ -347,7 +345,6 @@ public class MainActivity extends Activity {
             else bienvenida();
             return;
         }
-        if (emergencia) { emergencias(); return; }
         if (detalle != null) { ficha(); return; }
         encabezado();
         FrameLayout centro = new FrameLayout(this);
@@ -442,7 +439,7 @@ public class MainActivity extends Activity {
             rojo.setStroke(e.dp(2), Color.WHITE);
             sos.setBackground(rojo);
             sos.setPadding(e.dp(10), e.dp(9), e.dp(10), e.dp(9));
-            sos.setOnClickListener(v -> { emergencia = true; dibujar(); });
+            sos.setOnClickListener(v -> emergencias());
             LinearLayout.LayoutParams m = new LinearLayout.LayoutParams(-2, -2);
             m.setMargins(0, 0, e.dp(8), 0);
             fila.addView(sos, m);
@@ -653,6 +650,8 @@ public class MainActivity extends Activity {
 
     // ===== EMERGENCIA: tocar un número abre el marcador; la llamada la confirma la persona =====
     private void emergencias() {
+        // Se abre encima de la pantalla principal: al volver no hay que cargarla de nuevo
+        android.app.Dialog ventana = new android.app.Dialog(this, R.style.Tema);
         ScrollView s = new ScrollView(this);
         LinearLayout col = e.columna();
         s.addView(col);
@@ -661,9 +660,9 @@ public class MainActivity extends Activity {
         arriba.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(18));
         arriba.setBackground(cabecera(ROJO, ROJO));
         ImageView atras = e.icono(R.drawable.ic_atras, Color.WHITE);
-        atras.setPadding(0, e.dp(6), e.dp(16), e.dp(6));
-        atras.setOnClickListener(v -> onBackPressed());
-        arriba.addView(atras, new LinearLayout.LayoutParams(e.dp(42), e.dp(40)));
+        atras.setPadding(0, e.dp(4), e.dp(16), e.dp(4));
+        arriba.setOnClickListener(v -> ventana.dismiss());   // toda la franja roja sirve para volver
+        arriba.addView(atras, new LinearLayout.LayoutParams(e.dp(52), e.dp(48)));
         TextView t = e.texto("", 21, Color.WHITE, true);
         t.setText("🚨 " + Idioma.t("Emergencia") + " · Chile");
         arriba.addView(t);
@@ -674,7 +673,11 @@ public class MainActivity extends Activity {
         pie.setGravity(Gravity.CENTER);
         pie.setPadding(0, e.dp(14), 0, e.dp(24));
         col.addView(pie);
-        pantalla.addView(s, new LinearLayout.LayoutParams(-1, -1));
+        s.setFitsSystemWindows(true);
+        s.setBackgroundColor(FONDO);
+        s.setLayoutDirection(Idioma.derechaAIzquierda() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        ventana.setContentView(s);
+        ventana.show();
     }
 
     private void seccion(LinearLayout donde, String titulo, String[][] filas) {
