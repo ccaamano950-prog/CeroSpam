@@ -47,6 +47,7 @@ final class Datos {
     }
 
     static boolean bloqueado(Context c, String numero, boolean esContacto) {
+        if (Aviso.emergencia(c, numero) != null) return false;   // emergencias: nunca son spam
         if (!permitido(c, numero) && conjunto(c, "automaticos").contains(norma(c, numero))) return true;
         if (!esContacto && !permitido(c, numero) && Comunidad.numeros(c).contains(norma(c, numero))) return true;
         return Reglas.bloqueado(numero, codigoPais(c), esContacto, prefs(c).getBoolean("extranjeros", false),

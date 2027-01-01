@@ -29,8 +29,19 @@ final class Aviso {
     private static TextToSpeech voz;
     private static int llamada;   // cambia cada vez que se quita el aviso
 
-    /** Nombre en los contactos, o null si no está (o no hay permiso). */
+    /** Nombre del servicio de emergencia, o null si el número no lo es. */
+    static String emergencia(Context c, String numero) {
+        String n = "CL".equals(Datos.pais(c)) ? Emergencia.nombre(numero) : null;
+        return n == null ? null : Idioma.t(n);
+    }
+
+    /** Nombre en los contactos o del servicio de emergencia, o null si no está. */
     static String contacto(Context c, String numero) {
+        String guardado = enContactos(c, numero);
+        return guardado != null ? guardado : emergencia(c, numero);
+    }
+
+    private static String enContactos(Context c, String numero) {
         if (numero == null || numero.isEmpty()
                 || c.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null;
         Uri u = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(numero));

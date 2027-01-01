@@ -23,4 +23,19 @@ final class Emergencia {
             {"🔒", "Denuncia Seguro", "Denuncia anónima", "*4242"},
             {"👴", "Fono Mayor", "Personas mayores", "800 400 035"},
             {"🦊", "SAG", "Animales silvestres heridos", "2 2345 1100"}};
+
+    /** Nombre del servicio si el número es de emergencia o ayuda en Chile (con o sin +56), o null. */
+    static String nombre(String numero) {
+        String n = clave(numero);
+        if (n.isEmpty()) return null;
+        for (String[][] lista : new String[][][]{URGENCIAS, AYUDA})
+            for (String[] x : lista) if (clave(x[3]).equals(n)) return x[1];
+        return null;
+    }
+
+    private static String clave(String numero) {
+        if (numero == null) return "";
+        String n = numero.replaceAll("[^0-9*+]", "");
+        return n.startsWith("+56") ? n.substring(3) : n;
+    }
 }

@@ -735,6 +735,7 @@ public class MainActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         arriba.addView(t);
         arriba.addView(e.texto(bloqueado ? (motivo != null ? Idioma.t("Reportado por ti: %s", Idioma.motivo(motivo)) : "Bloqueado")
+                : Aviso.emergencia(this, numero) != null ? "Número de emergencia"
                 : nombre != null ? "En tus contactos" : "Número desconocido", 14, 0xDDFFFFFF, false));
         col.addView(arriba);
 
@@ -746,9 +747,10 @@ public class MainActivity extends Activity {
         if (nombre == null) acciones.addView(e.accion(R.drawable.ic_guardar, "Guardar", 0xFF6B4BB8, () ->
                 abrir(new Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI)
                         .putExtra(ContactsContract.Intents.Insert.PHONE, numero))), e.parte());
-        if (motivo == null) acciones.addView(e.accion(R.drawable.ic_reportar, "Reportar", 0xFFC76A00,
+        boolean urgencia = Aviso.emergencia(this, numero) != null;
+        if (motivo == null && !urgencia) acciones.addView(e.accion(R.drawable.ic_reportar, "Reportar", 0xFFC76A00,
                 () -> reportar(numero)), e.parte());
-        acciones.addView(e.accion(bloqueado ? R.drawable.ic_listo : R.drawable.ic_bloqueo,
+        if (!urgencia) acciones.addView(e.accion(bloqueado ? R.drawable.ic_listo : R.drawable.ic_bloqueo,
                 bloqueado ? "Desbloquear" : "Bloquear", bloqueado ? VERDE : ROJO, () -> {
                     if (bloqueado) Datos.desbloquear(this, numero);
                     else { preguntarBloqueo(numero); return; }
