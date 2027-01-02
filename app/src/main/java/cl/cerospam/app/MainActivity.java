@@ -343,12 +343,10 @@ public class MainActivity extends Activity {
         campo.setSelection(campo.length());
     }
 
-    // ===== APPS HERMANAS: están en la pestaña Familia =====
+    // ===== APPS HERMANAS: están en la pestaña Apps =====
     private void appsHermanas(LinearLayout donde) {
         hermana(donde, R.drawable.app_tube, "Pulsar Tube", "Plataforma de videos: ver y crear contenido multimedia", "https://ccaamano950-prog.github.io/pulsar-tube/");
-        hermana(donde, R.drawable.app_wizzap, "Wizzap", "Mensajería", null);
         hermana(donde, R.drawable.app_ai, "PULSAR AI", "Inteligencia artificial", "https://pulsar-ai-jxt6.onrender.com");
-        hermana(donde, R.drawable.app_tv, "Pulsar TV", "Televisión en vivo", null);
     }
 
     /** Sin enlace todavía, el botón dice "Pronto" y no se puede tocar. */
@@ -411,7 +409,7 @@ public class MainActivity extends Activity {
         }
         else if (pestana == 1) mensajes();
         else if (pestana == 2) bloqueados();
-        else if (pestana == 3) {   // Familia: las apps hermanas, siempre a mano
+        else if (pestana == 3) {   // Apps recomendadas
             contenido.addView(e.texto("Conoce nuestras apps hermanas", 16, TEXTO, true));
             appsHermanas(contenido);
         }
@@ -467,7 +465,7 @@ public class MainActivity extends Activity {
         logo.setClipToOutline(true);
         logo.setContentDescription("CeroSpam");
         fila.addView(logo, new LinearLayout.LayoutParams(e.dp(46), e.dp(46)));
-        String[] titulos = {"CeroSpam", "Mensajes", "Bloqueados", "Familia", "Ajustes"};
+        String[] titulos = {"CeroSpam", "Mensajes", "Bloqueados", "Apps recomendadas", "Ajustes"};
         TextView t = e.texto(titulos[pestana], pestana == 0 ? 18 : 21, Color.WHITE, true);
         t.setPadding(e.dp(10), 0, 0, 0);
         t.setSingleLine();
@@ -542,7 +540,7 @@ public class MainActivity extends Activity {
         LinearLayout menu = new LinearLayout(this);
         menu.setBackgroundColor(Color.WHITE);
         menu.setElevation(e.dp(8));
-        String[] nombres = {"Llamadas", "Mensajes", "Bloqueados", "Familia", "Ajustes"};
+        String[] nombres = {"Llamadas", "Mensajes", "Bloqueados", "Apps", "Ajustes"};
         int[] iconos = {R.drawable.ic_telefono, R.drawable.ic_mensaje, R.drawable.ic_bloqueo, R.drawable.ic_familia, R.drawable.ic_ajustes};
         for (int i = 0; i < nombres.length; i++) {
             final int n = i;
