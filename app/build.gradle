@@ -1,7 +1,7 @@
 plugins { id "com.android.application" }
 android {
     namespace "cl.cerospam.app"
-    compileSdk 35
+    compileSdk 36
     // La clave no está en el repositorio: la escribe GitHub desde un secreto
     if (file("firma.jks").exists()) signingConfigs.debug {
         storeFile file("firma.jks")
@@ -12,9 +12,9 @@ android {
     defaultConfig {
         applicationId "cl.cerospam.app"
         minSdk 29
-        targetSdk 35
-        versionCode 51
-        versionName "6.7"
+        targetSdk 36
+        versionCode 52
+        versionName "6.8"
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

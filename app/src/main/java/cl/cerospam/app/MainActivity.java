@@ -1,5 +1,8 @@
 package cl.cerospam.app;
 
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.ColorDrawable;
 import android.view.ViewGroup;
 import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.AdSize;
@@ -63,10 +66,26 @@ public class MainActivity extends Activity {
         Idioma.cargar(this);
         e = new Estilo(this);
         pantalla = e.columna();
-        pantalla.setFitsSystemWindows(true);
-        pantalla.setBackgroundColor(FONDO);
+        respetarBarras(pantalla);
         setContentView(pantalla);
         recibir(getIntent());
+    }
+
+    /** Android 15 y 16 dibujan detrás de las barras: deja el espacio y pinta de verde la de arriba. */
+    @SuppressWarnings("deprecation")
+    private void respetarBarras(View v) {
+        v.setBackgroundColor(FONDO);
+        v.setOnApplyWindowInsetsListener((vista, i) -> {
+            int arriba = i.getSystemWindowInsetTop();
+            vista.setPadding(i.getSystemWindowInsetLeft(), arriba,
+                    i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom());
+            LayerDrawable fondo = new LayerDrawable(new Drawable[] {
+                    new ColorDrawable(FONDO), new ColorDrawable(0xFF0B8F5A) });
+            fondo.setLayerGravity(1, Gravity.TOP);
+            fondo.setLayerHeight(1, arriba);
+            vista.setBackground(fondo);
+            return i.consumeSystemWindowInsets();
+        });
     }
 
     @Override
@@ -673,8 +692,7 @@ public class MainActivity extends Activity {
         pie.setGravity(Gravity.CENTER);
         pie.setPadding(0, e.dp(14), 0, e.dp(24));
         col.addView(pie);
-        s.setFitsSystemWindows(true);
-        s.setBackgroundColor(FONDO);
+        respetarBarras(s);
         s.setLayoutDirection(Idioma.derechaAIzquierda() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         ventana.setContentView(s);
         ventana.show();
