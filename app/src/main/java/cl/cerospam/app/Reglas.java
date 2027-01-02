@@ -86,6 +86,11 @@ public final class Reglas {
         "ganaste|ganador|premio|acreditaron|acreditad|tu saldo|reactiva|canjea|sorteo|pr[eé]stamo|cr[eé]dito aprobado|oferta|descuento|casino|apuesta|bono|haz clic|ingresa aqu[ií]|bloquead|suspendid|paquete retenido");
     private static final Pattern ENLACE = Pattern.compile("https?://|www\\.|bit\\.ly|\\b[a-z0-9-]+\\.(com|net|xyz|top|info|link|click)\\b");
 
+    /** Mensajes con códigos o claves: nunca se bloquea a quien los envía. */
+    public static boolean traeClave(String texto) {
+        return texto != null && CLAVE.matcher(texto.toLowerCase(Locale.ROOT)).find();
+    }
+
     /** SMS de un número desconocido con enlace y palabras de gancho. Nunca oculta códigos ni claves. */
     public static boolean textoSospechoso(String texto) {
         if (texto == null) return false;

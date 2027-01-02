@@ -997,6 +997,7 @@ public class MainActivity extends Activity {
         contenido.addView(yo, margen());
         cuenta();
         if (Comunidad.moderador(this)) contenido.addView(boton("Resumen de ayer por país", this::resumen), margen());
+        revisionSms();
         LinearLayout opciones = tarjeta();
         opciones.setPadding(e.dp(16), e.dp(6), e.dp(16), e.dp(6));
         interruptor(opciones, "Decir quién llama en voz alta", "voz", true);
@@ -1014,6 +1015,32 @@ public class MainActivity extends Activity {
         respaldo.addView(boton("Recuperar contactos", () -> startActivityForResult(
                 new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 6)), margen());
         contenido.addView(respaldo, margen());
+    }
+
+    /** Se explica antes de pedir el permiso (lo exige Play Store). */
+    private void revisionSms() {
+        LinearLayout t = tarjeta();
+        t.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
+        t.addView(e.texto("Revisar SMS automáticamente", 17, TEXTO, true));
+        boolean activa = Datos.prefs(this).getBoolean("revisar_sms", false)
+                && checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
+        t.addView(e.texto(activa ? "Activado: te avisamos cuando llegue un SMS spam." : "Desactivado", 13, GRIS, false));
+        if (activa) t.addView(boton("Desactivar", () -> {
+            Datos.prefs(this).edit().putBoolean("revisar_sms", false).apply();
+            dibujar();
+        }), margen());
+        else t.addView(boton("Activar", () -> new AlertDialog.Builder(this)
+                .setTitle(Idioma.t("Revisar SMS automáticamente"))
+                .setMessage(Idioma.t("CeroSpam leerá cada SMS que llegue, incluso con la app cerrada, para "
+                        + "avisarte si es spam. Se revisa dentro de tu teléfono: el mensaje no se envía a ningún servidor."))
+                .setPositiveButton(Idioma.t("Aceptar"), (d, w) -> {
+                    Datos.prefs(this).edit().putBoolean("revisar_sms", true).apply();
+                    requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS,
+                            "android.permission.POST_NOTIFICATIONS"}, 9);
+                    dibujar();
+                })
+                .setNegativeButton(Idioma.t("Cancelar"), null).show()), margen());
+        contenido.addView(t, margen());
     }
 
     private void elegirIdioma() {
