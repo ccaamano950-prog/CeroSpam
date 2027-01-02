@@ -16,6 +16,8 @@ android {
         versionCode 52
         versionName "6.8"
     }
+    // El AAB de Play Store se firma con la misma clave, solo si existe
+    if (file("firma.jks").exists()) buildTypes.release.signingConfig = signingConfigs.debug
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 

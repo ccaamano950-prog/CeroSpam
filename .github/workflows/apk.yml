@@ -21,9 +21,15 @@ jobs:
         run: |
           if [ -n "$FIRMA" ]; then echo "$FIRMA" | base64 -d -i > app/firma.jks; fi
       - run: gradle assembleDebug --no-daemon
+      - name: AAB para Play Store (solo con la clave fija)
+        run: |
+          if [ -f app/firma.jks ]; then
+            gradle bundleRelease --no-daemon
+            cp app/build/outputs/bundle/release/app-release.aab CeroSpam.aab
+          fi
       - name: Publicar
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk CeroSpam.apk
-          gh release create "v$GITHUB_RUN_NUMBER" CeroSpam.apk --title "CeroSpam $GITHUB_RUN_NUMBER" --notes "Descarga CeroSpam.apk en tu Android." --latest
+          gh release create "v$GITHUB_RUN_NUMBER" CeroSpam.apk $(ls CeroSpam.aab 2>/dev/null) --title "CeroSpam $GITHUB_RUN_NUMBER" --notes "Descarga CeroSpam.apk en tu Android." --latest
