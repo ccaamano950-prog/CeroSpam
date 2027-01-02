@@ -1051,6 +1051,7 @@ public class MainActivity extends Activity {
 
     /** Se explica antes de pedir el permiso (lo exige Play Store). */
     private void revisionSms() {
+        if (!pideSms()) return;   // la versión de descarga directa no incluye SMS
         LinearLayout t = tarjeta();
         t.setPadding(e.dp(16), e.dp(14), e.dp(16), e.dp(14));
         t.addView(e.texto("Revisar SMS automáticamente", 17, TEXTO, true));
@@ -1073,6 +1074,14 @@ public class MainActivity extends Activity {
                 })
                 .setNegativeButton(Idioma.t("Cancelar"), null).show()), margen());
         contenido.addView(t, margen());
+    }
+
+    private boolean pideSms() {
+        try {
+            String[] p = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_PERMISSIONS)
+                    .requestedPermissions;
+            return p != null && Arrays.asList(p).contains(Manifest.permission.RECEIVE_SMS);
+        } catch (PackageManager.NameNotFoundException x) { return false; }
     }
 
     private void elegirIdioma() {

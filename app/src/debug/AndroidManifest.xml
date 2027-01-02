@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El APK de descarga directa va sin SMS: Play Protect lo bloquea. El AAB de Play Store sí lo lleva -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />
+    <application>
+        <receiver android:name=".Sms" tools:node="remove" />
+    </application>
+</manifest>
