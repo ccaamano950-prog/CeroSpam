@@ -275,6 +275,29 @@ public class MainActivity extends Activity {
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 8);
         });
+        // Ya registrado: nombre y número quedan fijos; solo se puede cambiar la foto
+        if (Perfil.registrado(this)) {
+            nombre.setText(Datos.prefs(this).getString("nombre", ""));
+            numero.setText(Datos.prefs(this).getString("numero", ""));
+            nombre.setEnabled(false);
+            numero.setEnabled(false);
+            t.addView(boton("Guardar foto", () -> {
+                String guardado = Datos.prefs(this).getString("numero", "");
+                String quien = Datos.prefs(this).getString("nombre", "");
+                enLaNube(() -> {
+                    String falta = Perfil.registrar(this, guardado, quien);
+                    if (falta != null) runOnUiThread(() -> explicar("Tu foto", falta));
+                }, "Listo");
+            }), margen());
+            t.addView(e.texto("Tu nombre y número no se pueden cambiar. Para usar otro, elimina tu cuenta "
+                    + "o instala la app de nuevo.", 13, GRIS, false));
+            if (Nube.correo(this) == null) t.addView(boton("Eliminar mi registro", () -> new AlertDialog.Builder(this)
+                    .setTitle(Idioma.t("¿Eliminar tu registro?"))
+                    .setMessage(Idioma.t("Se borran tu nombre, foto y bloqueos de este teléfono. No se puede deshacer."))
+                    .setPositiveButton(Idioma.t("Eliminar"), (d, w) -> eliminarCuenta())
+                    .setNegativeButton(Idioma.t("Cancelar"), null).show()), margen());
+            return;
+        }
         t.addView(boton("Registrar", () -> {
             String n = nombre.getText().toString().trim();
             String num = Reglas.normalizar(numero.getText().toString(), Datos.codigoPais(this));
@@ -1042,6 +1065,7 @@ public class MainActivity extends Activity {
             t.addView(e.texto("Para reportar para todos, ver los totales y respaldar tus contactos.", 13, GRIS, false));
             EditText numero = campo(t, "Tu número, ej: +56 9 1234 5678", InputType.TYPE_CLASS_PHONE);
             numero.setText(Datos.prefs(this).getString("numero", ""));
+            if (Perfil.registrado(this)) numero.setEnabled(false);
             EditText correo = campo(t, "Correo", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
             EditText clave = campo(t, "Contraseña (mínimo 8)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
             t.addView(boton("Entrar", () -> {
