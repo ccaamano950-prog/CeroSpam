@@ -99,6 +99,14 @@ service cloud.firestore {
       }
     }
 
+    // Resumen diario: cada persona anota sus reportes; solo el moderador los lee
+    match /diario/{id} {
+      allow read: if moderador();
+      allow create, update: if verificado() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['dia', 'numero', 'tipo', 'uid'])
+        && request.resource.data.tipo in ['llamada', 'sms'];
+    }
+
     match /invitaciones/{codigo} {
       allow get: if verificado();
       allow create: if verificado() && request.resource.data.grupo == request.auth.uid;

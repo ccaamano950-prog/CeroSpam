@@ -13,8 +13,8 @@ android {
         applicationId "cl.cerospam.app"
         minSdk 29
         targetSdk 36
-        versionCode 53
-        versionName "6.9"
+        versionCode 54
+        versionName "7.0"
     }
     // El AAB de Play Store se firma con la misma clave, solo si existe
     if (file("firma.jks").exists()) buildTypes.release.signingConfig = signingConfigs.debug

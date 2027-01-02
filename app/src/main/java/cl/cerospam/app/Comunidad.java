@@ -85,7 +85,7 @@ final class Comunidad {
         if (!numero.matches("\\+[0-9]{8,15}") || Aviso.contacto(c, numero) != null) return;
         Set<String> s = new HashSet<>(Datos.prefs(c).getStringSet("por_enviar", new HashSet<>()));
         s.add(numero);
-        Datos.prefs(c).edit().putStringSet("por_enviar", s).apply();
+        Datos.prefs(c).edit().putStringSet("por_enviar", s).putString("dia_" + numero, Resumen.dia(0)).apply();
     }
 
     private static synchronized void enviado(Context c, String numero) {
@@ -111,6 +111,7 @@ final class Comunidad {
                 boolean jefe = esModerador(c, yo);
                 for (String n : pendientes) {
                     cambiar(yo, n);
+                    Resumen.enviar(c, yo, n);
                     if (jefe) Nube.escribir(fijo(n), yo.token, new JSONObject()
                             .put("uid", new JSONObject().put("stringValue", yo.uid)));
                     enviado(c, n);

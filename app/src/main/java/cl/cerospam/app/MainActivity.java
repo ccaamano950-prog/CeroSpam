@@ -770,7 +770,7 @@ public class MainActivity extends Activity {
                         .putExtra(ContactsContract.Intents.Insert.PHONE, numero))), e.parte());
         boolean urgencia = Aviso.emergencia(this, numero) != null;
         if (motivo == null && !urgencia) acciones.addView(e.accion(R.drawable.ic_reportar, "Reportar", 0xFFC76A00,
-                () -> reportar(numero)), e.parte());
+                () -> { marcarSms(numero, false); reportar(numero); }), e.parte());
         if (!urgencia) acciones.addView(e.accion(bloqueado ? R.drawable.ic_listo : R.drawable.ic_bloqueo,
                 bloqueado ? "Desbloquear" : "Bloquear", bloqueado ? VERDE : ROJO, () -> {
                     if (bloqueado) Datos.desbloquear(this, numero);
@@ -799,12 +799,17 @@ public class MainActivity extends Activity {
         String[] opciones = {"Es una persona (solo para mí)", "Es spam (avisar a todos)"};
         new AlertDialog.Builder(this).setTitle(Idioma.t("¿A quién bloqueas?"))
                 .setItems(Arrays.stream(opciones).map(Idioma::t).toArray(String[]::new), (d, i) -> {
-                    if (i == 1) { reportar(numero); return; }
+                    if (i == 1) { marcarSms(numero, false); reportar(numero); return; }
                     Datos.bloquearSoloAqui(this, numero);
                     aviso("Bloqueaste a una persona. Solo para ti");
                     dibujar();
                 })
                 .setNegativeButton(Idioma.t("Cancelar"), null).show();
+    }
+
+    /** Para el resumen diario: distingue los reportes de SMS de los de llamadas. */
+    private void marcarSms(String numero, boolean sms) {
+        Datos.prefs(this).edit().putBoolean("sms_" + Reglas.normalizar(numero, Datos.codigoPais(this)), sms).apply();
     }
 
     private void reportar(String numero) {
@@ -878,7 +883,10 @@ public class MainActivity extends Activity {
         Button reportar = boton("REPORTAR Y BLOQUEAR A TODOS", () -> {
             String n = de.getText().toString().replaceAll("[^0-9+]", "");
             if (n.length() < 4) aviso("Escribe el número que lo envió");
-            else reportar(n);
+            else {
+                marcarSms(n, true);
+                reportar(n);
+            }
         });
         reportar.setBackground(e.redondo(ROJO, 14));
         revisar.addView(reportar, margen());
@@ -965,6 +973,7 @@ public class MainActivity extends Activity {
         formularioRegistro(yo);
         contenido.addView(yo, margen());
         cuenta();
+        if (Comunidad.moderador(this)) contenido.addView(boton("Resumen de ayer por país", this::resumen), margen());
         LinearLayout opciones = tarjeta();
         opciones.setPadding(e.dp(16), e.dp(6), e.dp(16), e.dp(6));
         interruptor(opciones, "Decir quién llama en voz alta", "voz", true);
@@ -1079,6 +1088,28 @@ public class MainActivity extends Activity {
             t.addView(eliminar, margen());
         }
         contenido.addView(t, margen());
+    }
+
+    private void resumen() {
+        String ayer = Resumen.dia(1);
+        aviso("Un momento…");
+        new Thread(() -> {
+            String t;
+            try { t = Resumen.texto(this, ayer); }
+            catch (IOException x) { t = "No se pudo leer. Revisa tu conexión y que las reglas nuevas estén publicadas."; }
+            String texto = t;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                new AlertDialog.Builder(this)
+                        .setTitle(Idioma.t("Resumen del") + " " + ayer)
+                        .setMessage(texto)
+                        .setPositiveButton(Idioma.t("Compartir"), (d, w) -> abrir(Intent.createChooser(
+                                new Intent(Intent.ACTION_SEND).setType("text/plain")
+                                        .putExtra(Intent.EXTRA_TEXT, "CeroSpam " + ayer + "\n\n" + texto), null)))
+                        .setNegativeButton(Idioma.t("Cerrar"), null)
+                        .show();
+            });
+        }).start();
     }
 
     private interface Tarea { void hacer() throws IOException; }
