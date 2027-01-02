@@ -109,6 +109,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         dibujar();
+        if (!Datos.prefs(this).getBoolean("terminos_ok", false)) return;   // nada se envía antes de aceptar
         revisarMiNumero();
         actualizarCifras();
     }
@@ -183,11 +184,23 @@ public class MainActivity extends Activity {
         centrado(t, "Bienvenido a", 22, false, 26);
         centrado(t, "CeroSpam", 44, true, 0);
         centrado(t, "Por favor, regístrate y disfruta de la libertad que te mereces.", 19, false, 18);
+        centrado(t, "Lee los términos y condiciones, por favor.", 17, true, 18);
         t.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));   // empuja el botón abajo
-        Button seguir = boton("Regístrate", () -> {
-            Datos.prefs(this).edit().putBoolean("bienvenida_vista", true).apply();
+        CheckBox acepto = new CheckBox(this);
+        acepto.setText(Idioma.t("Acepto los términos y condiciones y la política de privacidad"));
+        acepto.setTextColor(Color.WHITE);
+        acepto.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+        Button leer = boton("Leer términos y condiciones", this::leerTerminos);
+        t.addView(leer, new LinearLayout.LayoutParams(-1, -2));
+        t.addView(acepto, new LinearLayout.LayoutParams(-1, -2));
+        boolean nuevo = !Perfil.registrado(this) && !Datos.prefs(this).getBoolean("sin_registro", false);
+        Button seguir = boton(nuevo ? "Regístrate" : "Continuar", () -> {
+            if (!acepto.isChecked()) { aviso("Marca que aceptas los términos para continuar"); return; }
+            Datos.prefs(this).edit().putBoolean("bienvenida_vista", true).putBoolean("terminos_ok", true).apply();
             callar();
             dibujar();
+            revisarMiNumero();
+            actualizarCifras();
         });
         seguir.setBackground(e.redondo(Color.WHITE, 16));
         seguir.setTextColor(VERDE);
@@ -197,10 +210,29 @@ public class MainActivity extends Activity {
         s.setFillViewport(true);
         s.addView(t);
         pantalla.addView(s, new LinearLayout.LayoutParams(-1, -1));
-        if (!Datos.prefs(this).getBoolean("saludado", false)) {   // la voz suena una sola vez
-            Datos.prefs(this).edit().putBoolean("saludado", true).apply();
+        if (!Datos.prefs(this).getBoolean("saludado_terminos", false)) {   // la voz suena una sola vez
+            Datos.prefs(this).edit().putBoolean("saludado_terminos", true).apply();
             saludar();
         }
+    }
+
+    private void leerTerminos() {
+        callar();
+        String idioma = Idioma.voz().getLanguage();
+        String privacidad = asset("privacidad.html").replaceAll("(?s)<style>.*?</style>|<title>.*?</title>", "");
+        TextView v = e.texto("", 14, TEXTO, false);
+        v.setText(asset(idioma.equals("es") ? "terminos_es.txt" : "terminos_en.txt") + "\n\n"
+                + android.text.Html.fromHtml(privacidad, android.text.Html.FROM_HTML_MODE_LEGACY));
+        v.setPadding(e.dp(20), e.dp(12), e.dp(20), e.dp(12));
+        ScrollView s = new ScrollView(this);
+        s.addView(v);
+        new AlertDialog.Builder(this).setView(s).setPositiveButton(Idioma.t("Cerrar"), null).show();
+    }
+
+    private String asset(String nombre) {
+        try (java.util.Scanner s = new java.util.Scanner(getAssets().open(nombre), "UTF-8")) {
+            return s.useDelimiter("\\A").next();
+        } catch (IOException x) { return ""; }
     }
 
     private void centrado(LinearLayout donde, String texto, int tam, boolean negrita, int arriba) {
@@ -215,7 +247,8 @@ public class MainActivity extends Activity {
         saludo = new TextToSpeech(this, estado -> {
             if (estado != TextToSpeech.SUCCESS || saludo == null) return;
             saludo.setLanguage(Idioma.voz());
-            saludo.speak(Idioma.t("Bienvenido a Cero Spam. Por favor, regístrate y disfruta de la libertad que te mereces."),
+            saludo.speak(Idioma.t("Bienvenido a Cero Spam. Por favor, regístrate y disfruta de la libertad que te mereces.")
+                            + " " + Idioma.t("Lee los términos y condiciones, por favor."),
                     TextToSpeech.QUEUE_FLUSH, null, "bienvenida");
         });
     }
@@ -380,6 +413,7 @@ public class MainActivity extends Activity {
         pantalla.removeAllViews();
         Idioma.cargar(this);   // el país puede cambiar al registrar el número
         pantalla.setLayoutDirection(Idioma.derechaAIzquierda() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        if (!Datos.prefs(this).getBoolean("terminos_ok", false)) { bienvenida(); return; }   // primero se aceptan
         if (!Perfil.registrado(this) && !Datos.prefs(this).getBoolean("sin_registro", false)) {
             if (Datos.prefs(this).getBoolean("bienvenida_vista", false)) registro();
             else bienvenida();
