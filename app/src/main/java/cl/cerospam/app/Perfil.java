@@ -19,6 +19,8 @@ final class Perfil {
     static String registrar(Context c, String numero, String nombre) throws IOException {
         if (Reglas.nombreProhibido(nombre))
             throw new IOException("No se permiten nombres de bancos, empresas ni instituciones");
+        if (Reglas.numeroFalso(numero))
+            throw new IOException("Ese número no es válido");
         Nube.Sesion yo = Nube.anonima(c);
         String url = Nube.RAIZ + "perfiles/" + numero;
         JSONObject antes = Nube.leerDocumento(url, yo.token);

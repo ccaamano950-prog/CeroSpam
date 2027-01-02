@@ -1042,7 +1042,7 @@ public class MainActivity extends Activity {
             t.addView(boton("Crear cuenta", () -> {
                 String c = correo.getText().toString().trim(), k = clave.getText().toString();
                 String n = numero.getText().toString().replaceAll("[^0-9+]", "");
-                if (!n.matches("\\+?[0-9]{8,15}") || !c.contains("@") || k.length() < 8) {
+                if (!n.matches("\\+?[0-9]{8,15}") || Reglas.numeroFalso(n) || !c.contains("@") || k.length() < 8) {
                     aviso("Completa tu número, un correo y una contraseña de 8 o más");
                     return;
                 }

@@ -40,6 +40,12 @@ public final class Reglas {
         return !n.isEmpty() && !n.startsWith(codigoPais);
     }
 
+    /** Números inventados: termina en 8 cifras iguales (00000000, 11111111...) o en una escalera. */
+    public static boolean numeroFalso(String numero) {
+        String n = numero.replaceAll("[^0-9]", "");
+        return n.matches("[0-9]*([0-9])\\1{7}") || n.endsWith("12345678") || n.endsWith("87654321");
+    }
+
     // ===== ¿SE BLOQUEA? Lo que tú decides manda sobre las reglas =====
     public static boolean bloqueado(String numero, String codigoPais, boolean esContacto, boolean extranjeros,
             Collection<String> permitidos, Collection<String> reportados, Collection<String> prefijos) {
@@ -47,6 +53,7 @@ public final class Reglas {
         if (n.isEmpty() || permitidos.contains(n)) return false;       // desbloqueado por ti
         if (reportados.contains(n) || prefijos.contains(n)) return true; // reportado o bloqueado por ti
         if (esContacto) return false;
+        if (numeroFalso(n)) return true;
         return coincide(n, codigoPais, prefijos) || (extranjeros && esExtranjero(n, codigoPais));
     }
 

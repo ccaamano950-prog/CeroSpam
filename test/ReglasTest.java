@@ -15,8 +15,13 @@ public class ReglasTest {
         var uno = Set.of("+56912345678");
         ok(cl.cerospam.app.Reglas.bloqueado("912345678", "+56", true, false, no, uno, p), "mi reporte bloquea siempre");
         ok(!cl.cerospam.app.Reglas.bloqueado("+56600123456", "+56", false, false, Set.of("+56600123456"), no, p), "desbloqueado manda");
-        ok(!cl.cerospam.app.Reglas.bloqueado("+56912345678", "+56", false, false, no, no, p), "desconocido normal");
+        ok(!cl.cerospam.app.Reglas.bloqueado("+56948825123", "+56", false, false, no, no, p), "desconocido normal");
         var R = "+56";
+        ok(cl.cerospam.app.Reglas.numeroFalso("+56900000000"), "ceros");
+        ok(cl.cerospam.app.Reglas.numeroFalso("1111111111"), "unos");
+        ok(cl.cerospam.app.Reglas.numeroFalso("+56912345678"), "escalera");
+        ok(!cl.cerospam.app.Reglas.numeroFalso("+56948825000"), "número real");
+        ok(cl.cerospam.app.Reglas.bloqueado("+56900000000", "+56", false, false, no, no, p), "falso bloqueado");
         ok(cl.cerospam.app.Reglas.normalizar("+244+56948825000", R).equals("+56948825000"), "sin doble prefijo");
         ok(cl.cerospam.app.Reglas.normalizar("56948825000", R).equals("+56948825000"), "sin el +");
         ok(cl.cerospam.app.Reglas.fijarPrefijo("+56", "+5", R).equals("+5"), "cambiar de país");
