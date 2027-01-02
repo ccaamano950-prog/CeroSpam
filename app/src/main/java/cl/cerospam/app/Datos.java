@@ -3,9 +3,14 @@ package cl.cerospam.app;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.telephony.TelephonyManager;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
@@ -37,6 +42,21 @@ final class Datos {
         return Reglas.normalizar(numero, codigoPais(c));
     }
 
+    // ===== NÚMEROS DE EE. UU. Y CANADÁ (+1) QUE VIENEN CON LA APP =====
+    private static Set<String> incluidos;
+
+    private static synchronized Set<String> incluidos(Context c) {
+        if (incluidos != null) return incluidos;
+        Set<String> s = new HashSet<>();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(
+                c.getAssets().open("bloqueados_us.txt"), StandardCharsets.UTF_8))) {
+            for (String l = r.readLine(); l != null; l = r.readLine())
+                if (!l.trim().isEmpty()) s.add(l.trim());
+        } catch (IOException x) { return s; }   // si falla, se reintenta en la próxima llamada
+        incluidos = s;
+        return s;
+    }
+
     /** Motivo con que reportaste el número, o null si no lo reportaste. */
     static String motivo(Context c, String numero) {
         return prefs(c).getString("motivo_" + norma(c, numero), null);
@@ -49,7 +69,8 @@ final class Datos {
     static boolean bloqueado(Context c, String numero, boolean esContacto) {
         if (Aviso.emergencia(c, numero) != null) return false;   // emergencias: nunca son spam
         if (!permitido(c, numero) && conjunto(c, "automaticos").contains(norma(c, numero))) return true;
-        if (!esContacto && !permitido(c, numero) && Comunidad.numeros(c).contains(norma(c, numero))) return true;
+        if (!esContacto && !permitido(c, numero)
+                && (Comunidad.numeros(c).contains(norma(c, numero)) || incluidos(c).contains(norma(c, numero)))) return true;
         return Reglas.bloqueado(numero, codigoPais(c), esContacto, prefs(c).getBoolean("extranjeros", false),
                 conjunto(c, "permitidos"), reportados(c), prefijos(c));
     }
@@ -65,7 +86,7 @@ final class Datos {
     static boolean oculto(Context c, String numero, boolean esContacto) {
         String n = norma(c, numero);
         if (!bloqueado(c, numero, esContacto) || propios(c).contains(n) || reportados(c).contains(n)) return false;
-        return conjunto(c, "automaticos").contains(n) || Comunidad.numeros(c).contains(n)
+        return conjunto(c, "automaticos").contains(n) || Comunidad.numeros(c).contains(n) || incluidos(c).contains(n)
                 || Reglas.coincide(n, codigoPais(c), Arrays.asList(Reglas.DE_FABRICA));
     }
 
